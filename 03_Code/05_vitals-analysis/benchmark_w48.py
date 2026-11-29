@@ -32,11 +32,11 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 API_BASE = "https://odkhz8enzb.execute-api.ap-southeast-1.amazonaws.com/dev"
 VN_TZ = timezone(timedelta(hours=7))
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-OUT_DIR = REPO_ROOT / "02_Outputs" / "w48_t1_anomaly_models"
-DATA_DIR = OUT_DIR / "data"
-RESULTS_DIR = OUT_DIR / "results"
-FIGURES_DIR = OUT_DIR / "figures"
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parents[1]
+DATA_DIR = SCRIPT_DIR / "data"
+RESULTS_DIR = SCRIPT_DIR / "results"
+FIGURES_DIR = REPO_ROOT / "02_Outputs" / "report" / "04_Report_Week48" / "figures"
 
 FORBIDDEN_EEG_KEYS = ("average_eeg", "eeg_series", "cognitive_states", "alpha", "beta", "theta", "delta")
 

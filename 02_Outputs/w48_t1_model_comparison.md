@@ -1,8 +1,8 @@
 # T1 — Khảo sát model phát hiện bất thường nhịp tim, SpO₂ và sinh báo cáo tự động
 
 - **Bối cảnh:** Thực hiện theo góp ý của GVHD ngày 17/11 và 24/11: dùng các model có sẵn (nhóm chuỗi thời gian / phát hiện bất thường và nhóm LLM) để phát hiện xu hướng, điểm bất thường trên dữ liệu thật **Magene H303 + Yuwell YX110** trên AWS và viết báo cáo, **chưa đưa dữ liệu EEG của Muse 2 vào**.
-- **Mã nguồn thực nghiệm:** [benchmark_w48.py](../../03_Code/05_vitals-analysis/benchmark_w48.py)
-- **Dữ liệu & kết quả lưu tại:** `02_Outputs/w48_t1_anomaly_models/data/` và `results/`
+- **Mã nguồn thực nghiệm:** [benchmark_w48.py](../03_Code/05_vitals-analysis/benchmark_w48.py)
+- **Dữ liệu & kết quả lưu tại:** `03_Code/05_vitals-analysis/data/` và `03_Code/05_vitals-analysis/results/`
 
 ---
 
@@ -66,7 +66,7 @@ Tất cả các phép thử dưới đây chạy thật trên CPU phát triển 
 | `Chronos-Bolt-Tiny` (Amazon, load 0,80 s) | **0 (0,00%)** | **0** | 0,467 | 0,184 | 0,264 | **5/5** | Không (5/6) | 0,376 s / 0,280 s |
 | **`Clinical-Thresholds + Chronos-Bolt-Tiny`** *(tổ hợp đề xuất)* | **0 (0,00%)** | **0** | **0,826** | **1,000** | **0,905** | **5/5** | **Có (6/6)** | **0,370 s / 0,307 s** |
 
-![So sánh cờ bất thường của 4 mô hình trên Suite B](figures/anomaly_detection_comparison.png)
+![So sánh cờ bất thường của 4 mô hình trên Suite B](report/04_Report_Week48/figures/anomaly_detection_comparison.png)
 
 *Hình 1. Tín hiệu mạch và SpO₂ trên Suite B (543 điểm, vùng tô hồng là 6 mốc bất thường) cùng vị trí gắn cờ của 4 mô hình.*
 
@@ -103,7 +103,7 @@ Mỗi LLM được thử ở 2 chế độ:
 
 ## 4. Báo cáo mẫu tốt nhất (kèm kiểm chứng thực tế)
 
-Dưới đây là kết quả sinh trực tiếp từ **`Qwen/Qwen2.5-1.5B-Instruct`** (nạp từ cache cục bộ hết ~1,5 s, `max_new_tokens=360`) nhận đầu vào JSON sạch từ tổ hợp `Clinical-Thresholds + Chronos-Bolt-Tiny` (`results/best_sample_reports.json`):
+Dưới đây là kết quả sinh trực tiếp từ **`Qwen/Qwen2.5-1.5B-Instruct`** (nạp từ cache cục bộ hết ~1,5 s, `max_new_tokens=360`) nhận đầu vào JSON sạch từ tổ hợp `Clinical-Thresholds + Chronos-Bolt-Tiny` (`03_Code/05_vitals-analysis/results/best_sample_reports.json`):
 
 ### Mẫu A — Trên dữ liệu thật trên AWS (Suite A, 92,99 s, 203 token)
 

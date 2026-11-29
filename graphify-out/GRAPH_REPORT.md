@@ -1,7 +1,7 @@
 # Graph Report - HCMUT-Project  (2026-11-29)
 
 ## Corpus Check
-- 101 files · ~102,076 words
+- 101 files · ~102,078 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 20 file(s) not represented in the graph (top: .jsonl 11, (none) 4, .csv 3)
 
@@ -11,7 +11,7 @@
 - Token cost: 367,833 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `23fe0a7b`
+- Built from commit: `6c901490`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -165,11 +165,11 @@
 1. `How to Read an EEG (Jadeja, Cambridge)` - 22 edges
 2. `main()` - 13 edges
 3. `summarize()` - 12 edges
-4. `Session` - 11 edges
-5. `stream()` - 11 edges
-6. `get_llm()` - 11 edges
-7. `get_tts()` - 11 edges
-8. `main()` - 11 edges
+4. `main()` - 11 edges
+5. `Session` - 11 edges
+6. `stream()` - 11 edges
+7. `get_llm()` - 11 edges
+8. `get_tts()` - 11 edges
 9. `resolve_system_prompt()` - 10 edges
 10. `run_bench()` - 10 edges
 

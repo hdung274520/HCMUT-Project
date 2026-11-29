@@ -1,12 +1,12 @@
 # Graph Report - HCMUT-Project  (2026-11-29)
 
 ## Corpus Check
-- 101 files · ~101,737 words
+- 101 files · ~102,076 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 20 file(s) not represented in the graph (top: .jsonl 11, (none) 4, .csv 3)
 
 ## Summary
-- 1781 nodes · 2479 edges · 143 communities (122 shown, 21 thin omitted)
+- 1783 nodes · 2483 edges · 146 communities (127 shown, 19 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 85 edges (avg confidence: 0.84)
 - Token cost: 367,833 input · 0 output
 
@@ -34,7 +34,7 @@
 - server.py
 - Bluetooth Sensor Acquisition
 - properties
-- llmsurveyproviderspy Component
+- llm.py
 - Cloud API & Daily Vitals
 - ttspy Component
 - EEG Session Analysis
@@ -131,7 +131,7 @@
 - BÁO CÁO TIẾN ĐỘ ĐỒ ÁN 2
 - Session
 - Properties
-- llm.py
+- BÁO CÁO TIẾN ĐỘ ĐỒ ÁN 2
 - asyncio
 - template.yaml
 - AttributeDefinitions
@@ -147,21 +147,24 @@
 - Tuần 48: 23/11 – 29/11/2026
 - GeminiSTT
 - Outputs
-- Resources
+- Yuwell YX110 BLE protocol: Proprietary ffe4 notifications, 0xFE packet with checksum
 - Variables
 - Auth
 - Nightly
 - argparse
-- _synth
-- source_device
+- properties
+- properties
 - muse2/dashboard_server.py
-- source_device
-- Latest
+- get
+- Policies
+- Function
+- rr_intervals_ms
+- rr_intervals_ms
 
 ## God Nodes (most connected - your core abstractions)
 1. `How to Read an EEG (Jadeja, Cambridge)` - 22 edges
-2. `summarize()` - 12 edges
-3. `main()` - 12 edges
+2. `main()` - 13 edges
+3. `summarize()` - 12 edges
 4. `Session` - 11 edges
 5. `stream()` - 11 edges
 6. `get_llm()` - 11 edges
@@ -173,8 +176,8 @@
 ## Surprising Connections (you probably didn't know these)
 - `4. Dọn dẹp mã nguồn, kiểm thử và CI (T3)` --references--> `save_summary()`  [INFERRED]
   02_Outputs/report/04_Report_Week48_2026-11-23_to_2026-11-29.md → 04_Data/gateway/gateway.py
-- `5. Lưu trữ dữ liệu thô lên S3 (T4)` --references--> `put_file()`  [INFERRED]
-  02_Outputs/report/04_Report_Week48_2026-11-23_to_2026-11-29.md → 04_Data/gateway/upload.py
+- `Yuwell YX110 BLE protocol: Proprietary ffe4 notifications, 0xFE packet with checksum` --shares_data_with--> `SpotMeasurementsTable`  [INFERRED]
+  04_Data/yuwell_yx110/README.md → 03_Code/02_aws-services/template.yaml
 - `Device constraints` --rationale_for--> `Model Benchmark (STT/TTS/LLM)`  [INFERRED]
   device_constraints.yaml → 03_Code/01_audio-agent/README.md
 - `T3. Dọn dẹp nhỏ ✅` --references--> `features_loop()`  [INFERRED]
@@ -194,7 +197,7 @@
 - **Weekly tasks and reports cycle** — 00_tasks_07_2026_w46_09_11_to_15_11, 00_tasks_08_2026_w47_16_11_to_22_11, 02_outputs_report_01_report_week45_2026_09_01_to_2026_11_01, 02_outputs_report_02_report_week46_2026_11_09_to_2026_11_15, 00_tasks_99_backlog [INFERRED 0.85]
 - **STT/TTS/LLM benchmark test pages** — 02_outputs_screenshots_test_ui_stt, 02_outputs_screenshots_test_ui_tts, 02_outputs_screenshots_test_ui_llm [INFERRED 0.95]
 
-## Communities (143 total, 21 thin omitted)
+## Communities (146 total, 19 thin omitted)
 
 ### Community 0 - "decode.py"
 Cohesion: 0.24
@@ -241,8 +244,8 @@ Cohesion: 0.07
 Nodes (32): ii How to Read an EEG, iii How to Read an EEG, iv Copyright page, vi Dedication, vii Contents, viii Figure Contributions, x Foreword, xi Preface (+24 more)
 
 ### Community 11 - "EEG Session Analysis"
-Cohesion: 0.06
-Nodes (32): description, type, type, description, items, type, type, type (+24 more)
+Cohesion: 0.10
+Nodes (20): description, type, type, properties, devices, duration_seconds, raw_data_s3_key, session_id (+12 more)
 
 ### Community 12 - "Cloud API & Daily Vitals"
 Cohesion: 0.09
@@ -258,7 +261,7 @@ Nodes (26): description, maximum, minimum, type, properties, required, type, pro
 
 ### Community 15 - "server.py"
 Cohesion: 0.12
-Nodes (17): config(), index(), llm_models(), llm_test_log(), LLMTestLogRequest, LLMTestRequest, _log_llm_test(), _log_tts_test() (+9 more)
+Nodes (14): llm_test_log(), LLMTestLogRequest, LLMTestRequest, _log_llm_test(), _log_tts_test(), _log_turn(), _startup(), _synth() (+6 more)
 
 ### Community 16 - "Bluetooth Sensor Acquisition"
 Cohesion: 0.15
@@ -268,9 +271,9 @@ Nodes (13): Voice agent docker-compose (Ollama + agent), Voice Agent README, Res
 Cohesion: 0.20
 Nodes (10): maximum, minimum, type, type, properties, enum, type, age (+2 more)
 
-### Community 18 - "llmsurveyproviderspy Component"
+### Community 18 - "llm.py"
 Cohesion: 0.15
-Nodes (6): _startup(), BaseLLM, GeminiLLM, get_llm(), OllamaLLM, get_stt()
+Nodes (8): ask(), BaseLLM, GeminiLLM, get_llm(), OllamaLLM, resolve_system_prompt(), _system_prompt(), _time_context()
 
 ### Community 19 - "Cloud API & Daily Vitals"
 Cohesion: 0.10
@@ -281,16 +284,16 @@ Cohesion: 0.16
 Nodes (6): BaseTTS, get_tts(), GTTSTTS, _load_silero_model(), PiperTTS, SileroTTS
 
 ### Community 21 - "EEG Session Analysis"
-Cohesion: 0.09
-Nodes (26): type, properties, type, type, type, type, type, properties (+18 more)
+Cohesion: 0.10
+Nodes (20): type, type, type, properties, diastolic, end_time, heart_rate, hrv (+12 more)
 
 ### Community 22 - "Cloud API & Daily Vitals"
 Cohesion: 0.10
 Nodes (20): type, type, type, properties, type, average_heart_rate, bpm, duration_seconds (+12 more)
 
 ### Community 23 - "EEG Session Analysis"
-Cohesion: 0.09
-Nodes (26): type, properties, type, type, type, type, type, properties (+18 more)
+Cohesion: 0.10
+Nodes (20): type, type, type, properties, diastolic, end_time, heart_rate, hrv (+12 more)
 
 ### Community 24 - "Telemetry JSON Schemas"
 Cohesion: 0.10
@@ -317,8 +320,8 @@ Cohesion: 0.20
 Nodes (10): properties, required, type, metadata, updated_at, user_id, format, type (+2 more)
 
 ### Community 30 - "EEG Session Analysis"
-Cohesion: 0.06
-Nodes (32): description, type, type, description, items, type, type, type (+24 more)
+Cohesion: 0.10
+Nodes (20): description, type, type, properties, devices, duration_seconds, raw_data_s3_key, session_id (+12 more)
 
 ### Community 31 - "Syncope Component"
 Cohesion: 0.12
@@ -329,43 +332,43 @@ Cohesion: 0.21
 Nodes (8): _synth_espeak(), _synth_gtts(), _synth_kokoro(), _synth_mms(), _synth_piper(), _synth_silero(), synthesize(), _wav_bytes_from_float()
 
 ### Community 33 - "EEG Session Analysis"
-Cohesion: 0.15
-Nodes (13): properties, type, type, description, enum, type, type, diastolic_bp (+5 more)
+Cohesion: 0.12
+Nodes (16): properties, required, type, type, type, description, enum, type (+8 more)
 
 ### Community 34 - "properties"
-Cohesion: 0.15
-Nodes (13): properties, type, type, description, enum, type, type, diastolic_bp (+5 more)
+Cohesion: 0.12
+Nodes (16): properties, required, type, type, type, description, enum, type (+8 more)
 
 ### Community 35 - "Ekg Artifact Component"
 Cohesion: 0.15
 Nodes (14): EEG Common Artifacts (How to Read an EEG), Ekg Artifact, Electrode Pop Artifact, Eye Blink Artifact, Muscle Artifact, Band power features, Emotiv EPOC 14-channel dataset, Session/subject-independent protocols (+6 more)
 
 ### Community 36 - "src/active_session_schema.json"
-Cohesion: 0.33
-Nodes (5): description, required, $schema, title, type
+Cohesion: 0.17
+Nodes (11): description, type, required, type, properties, eeg_series, metadata, required (+3 more)
 
 ### Community 37 - "schemas/active_session_schema.json"
-Cohesion: 0.33
-Nodes (5): description, required, $schema, title, type
+Cohesion: 0.17
+Nodes (11): description, type, required, type, properties, eeg_series, metadata, required (+3 more)
 
 ### Community 38 - "properties"
-Cohesion: 0.15
-Nodes (13): type, required, type, required, type, maximum, minimum, type (+5 more)
+Cohesion: 0.18
+Nodes (11): items, type, maximum, minimum, type, ai_summary_bullets, overall_score, summary_insights (+3 more)
 
 ### Community 39 - "Cloud API & Daily Vitals"
 Cohesion: 0.15
 Nodes (13): description, format, type, pattern, type, properties, required, type (+5 more)
 
 ### Community 40 - "EEG Session Analysis"
-Cohesion: 0.15
-Nodes (13): type, required, type, required, type, maximum, minimum, type (+5 more)
+Cohesion: 0.18
+Nodes (11): items, type, maximum, minimum, type, ai_summary_bullets, overall_score, summary_insights (+3 more)
 
 ### Community 41 - "Cloud API & Daily Vitals"
 Cohesion: 0.15
 Nodes (13): description, format, type, pattern, type, properties, required, type (+5 more)
 
 ### Community 43 - "magene_h303/dashboard_server.py"
-Cohesion: 0.19
+Cohesion: 0.20
 Nodes (9): ble_loop(), handler(), broadcast(), find_device(), main(), parse_heart_rate(), serve_http(), __init__() (+1 more)
 
 ### Community 44 - "Cloud API & Daily Vitals"
@@ -373,8 +376,8 @@ Cohesion: 0.23
 Nodes (12): items, type, items, type, required, type, properties, blood_oxygen_log (+4 more)
 
 ### Community 45 - "test_upload.py"
-Cohesion: 0.06
-Nodes (37): 1. Tóm tắt, 2.1. Dữ liệu đầu vào và bộ mốc kiểm tra, 2.2. Khảo sát các model tiềm năng, 2.3. Kết quả đo thực tế, 2.4. Báo cáo mẫu và đề xuất lựa chọn (cần xin ý kiến thầy), 2. Khảo sát và thử nghiệm model cho H303 + YX110 (T1), 3.1. Định nghĩa `overall_score` (0–100), 3.2. Phạm vi phân giai đoạn giấc ngủ (+29 more)
+Cohesion: 0.10
+Nodes (24): _http_error(), queue(), sent(), test_marks_saved_and_rejected(), fake_post(), test_offline_keeps_everything_unsent(), offline(), test_put_file_streams_gzip_to_http_server() (+16 more)
 
 ### Community 46 - "Telemetry JSON Schemas"
 Cohesion: 0.23
@@ -410,15 +413,15 @@ Nodes (7): required, type, required, type, properties, demographics, eeg_baselin
 
 ### Community 54 - "EEG Session Analysis"
 Cohesion: 0.25
-Nodes (8): type, properties, state_blocks, state_distribution, items, type, additionalProperties, type
+Nodes (8): type, properties, required, type, cognitive_states, state_distribution, additionalProperties, type
 
 ### Community 55 - "type"
-Cohesion: 0.14
-Nodes (16): items, items, type, items, type, required, type, alerts (+8 more)
+Cohesion: 0.18
+Nodes (14): items, type, items, items, enum, required, type, alerts (+6 more)
 
 ### Community 56 - "EEG Session Analysis"
 Cohesion: 0.25
-Nodes (8): type, properties, state_blocks, state_distribution, items, type, additionalProperties, type
+Nodes (8): type, properties, required, type, cognitive_states, state_distribution, additionalProperties, type
 
 ### Community 57 - "benchmark_w48.py"
 Cohesion: 0.06
@@ -445,8 +448,8 @@ Cohesion: 0.33
 Nodes (5): description, required, $schema, title, type
 
 ### Community 63 - "EEG Session Analysis"
-Cohesion: 0.14
-Nodes (16): items, items, type, items, type, required, type, alerts (+8 more)
+Cohesion: 0.18
+Nodes (14): items, type, items, items, enum, required, type, alerts (+6 more)
 
 ### Community 64 - "Telemetry JSON Schemas"
 Cohesion: 0.33
@@ -561,7 +564,7 @@ Cohesion: 0.11
 Nodes (17): jobs, validate, name, on, pull_request, push, branches, branches (+9 more)
 
 ### Community 106 - "yuwell_yx110/dashboard_server.py"
-Cohesion: 0.23
+Cohesion: 0.24
 Nodes (10): ble_loop(), make_handler(), handler(), broadcast(), find_device(), main(), parse_packet(), serve_http() (+2 more)
 
 ### Community 107 - "height_cm"
@@ -573,8 +576,8 @@ Cohesion: 0.50
 Nodes (4): weight_kg, maximum, minimum, type
 
 ### Community 109 - "Events"
-Cohesion: 0.18
-Nodes (17): Properties, TableName, TableName, Properties, DynamoDBCrudPolicy, DynamoDBReadPolicy, S3WritePolicy, CodeUri (+9 more)
+Cohesion: 0.25
+Nodes (11): Properties, Properties, Type, CodeUri, Environment, Handler, Timeout, MeasurementsFunction (+3 more)
 
 ### Community 111 - "summarize"
 Cohesion: 0.21
@@ -589,24 +592,24 @@ Cohesion: 0.13
 Nodes (14): 1. Tóm tắt, 2. Thay đổi kiến trúc: web chính thức trên GitHub Pages, 3.1. Một phiên đo từ cảm biến tới trợ lý, 3.2. Ngắt Wi-Fi thật, 3. Kiểm tra trọn đường với thiết bị thật, 4. Tổng hợp hằng đêm không bỏ sót phiên gửi muộn, 5. Thời gian phản hồi của trợ lý, 6.1. Mở trợ lý ra Internet (+6 more)
 
 ### Community 114 - "Session"
-Cohesion: 0.25
+Cohesion: 0.21
 Nodes (4): _friendly_error(), Session, read_from_gemini(), ws_endpoint()
 
 ### Community 115 - "Properties"
-Cohesion: 0.23
-Nodes (13): Get, Post, RawUploadUrl, Properties, Type, Properties, Properties, Type (+5 more)
+Cohesion: 0.20
+Nodes (16): Get, Latest, Post, RawUploadUrl, Properties, Type, Properties, Type (+8 more)
 
-### Community 116 - "llm.py"
-Cohesion: 0.29
-Nodes (4): ask(), resolve_system_prompt(), _system_prompt(), _time_context()
+### Community 116 - "BÁO CÁO TIẾN ĐỘ ĐỒ ÁN 2"
+Cohesion: 0.14
+Nodes (14): 1. Tóm tắt, 2.1. Dữ liệu đầu vào và bộ mốc kiểm tra, 2.2. Khảo sát các model tiềm năng, 2.3. Kết quả đo thực tế, 2.4. Báo cáo mẫu và đề xuất lựa chọn (cần xin ý kiến thầy), 2. Khảo sát và thử nghiệm model cho H303 + YX110 (T1), 3.1. Định nghĩa `overall_score` (0–100), 3.2. Phạm vi phân giai đoạn giấc ngủ (+6 more)
 
 ### Community 117 - "asyncio"
-Cohesion: 0.35
-Nodes (5): llm_test(), tts_test(), find(), main(), run_device()
+Cohesion: 0.36
+Nodes (4): llm_test(), find(), main(), run_device()
 
 ### Community 118 - "template.yaml"
-Cohesion: 0.18
-Nodes (11): AWSTemplateFormatVersion, DailyFunction nightly 00:05, Type, Description, MemorySize, Runtime, Timeout, Globals (+3 more)
+Cohesion: 0.23
+Nodes (11): AWSTemplateFormatVersion, DailyFunction nightly 00:05, Type, Type, Description, Resources, DailyFunction, DailyVitalsTable (+3 more)
 
 ### Community 119 - "AttributeDefinitions"
 Cohesion: 0.23
@@ -617,7 +620,7 @@ Cohesion: 0.17
 Nodes (12): AllowHeaders, AllowMethods, AllowOrigin, ResponseParameters, DEFAULT_4XX, Cors, GatewayResponses, StageName (+4 more)
 
 ### Community 121 - "plot_session.py"
-Cohesion: 0.32
+Cohesion: 0.28
 Nodes (7): plot_alpha(), plot_heart_rate(), ppg_bpm(), psd(), samples(), save(), ts()
 
 ### Community 122 - "2. Đề xuất 3 phương án tính `overall_score` (thang 0–100) theo `session_type`"
@@ -625,12 +628,12 @@ Cohesion: 0.20
 Nodes (9): 1. Kiểm kê các chỉ số thật đang có cho mỗi phiên, 2. Đề xuất 3 phương án tính `overall_score` (thang 0–100) theo `session_type`, 3. Phạm vi phân giai đoạn giấc ngủ (Sleep Staging), 4. Điểm cần xin ý kiến thầy, Bảng tính thử trên 4 phiên thật hợp lệ hiện có trên AWS (`session_type = meditation`), Phương án 1: Chỉ dùng sinh hiệu tim mạch & SpO₂ (Vitals-only — đề xuất cho Giai đoạn 1), Phương án 2: Hợp nhất đa cảm biến có trọng số theo `session_type` (Đề xuất cho Giai đoạn 2), Phương án 3: Chuẩn hóa cá nhân hóa theo Z-score của từng người dùng (Baseline Calibration) (+1 more)
 
 ### Community 124 - "properties"
-Cohesion: 0.20
-Nodes (10): required, type, required, type, properties, cognitive_states, metadata, summary_insights (+2 more)
+Cohesion: 0.17
+Nodes (12): type, properties, required, type, type, type, alpha, average_eeg (+4 more)
 
 ### Community 125 - "properties"
-Cohesion: 0.20
-Nodes (10): required, type, required, type, properties, cognitive_states, metadata, summary_insights (+2 more)
+Cohesion: 0.17
+Nodes (12): type, properties, required, type, type, type, alpha, average_eeg (+4 more)
 
 ### Community 126 - "PublicAccessBlockConfiguration"
 Cohesion: 0.18
@@ -646,15 +649,15 @@ Nodes (3): origin_ok(), test_origin_ok(), test_ws_rejects_unknown_origin()
 
 ### Community 129 - "Tuần 48: 23/11 – 29/11/2026"
 Cohesion: 0.29
-Nodes (6): Không nằm trong tuần này, T1. Tìm model có sẵn để detect bất thường nhịp tim, SpO₂ và viết report ✅, T2. Định nghĩa `overall_score`, chốt phạm vi phân giai đoạn giấc ngủ ✅, T4. Lưu dữ liệu thô lên S3 🔄, T5. Báo cáo tuần 48 ✅, Tuần 48: 23/11 – 29/11/2026
+Nodes (6): Không nằm trong tuần này, T1. Tìm model có sẵn để detect bất thường nhịp tim, SpO₂ và viết report ✅, T2. Định nghĩa `overall_score`, chốt phạm vi phân giai đoạn giấc ngủ ✅, T4. Lưu dữ liệu thô lên S3 ✅, T5. Báo cáo tuần 48 ✅, Tuần 48: 23/11 – 29/11/2026
 
 ### Community 131 - "Outputs"
 Cohesion: 0.29
 Nodes (7): Value, Value, Outputs, ApiKeyId, ApiUrl, RawBucketName, Value
 
-### Community 132 - "Resources"
-Cohesion: 0.20
-Nodes (10): Type, Type, Resources, DailyFunction, MeasurementsFunction, SpotMeasurementsTable, Type, Yuwell YX110 dashboard page (+2 more)
+### Community 132 - "Yuwell YX110 BLE protocol: Proprietary ffe4 notifications, 0xFE packet with checksum"
+Cohesion: 0.67
+Nodes (3): Yuwell YX110 dashboard page, Yuwell YX110 BLE reader README, Yuwell YX110 BLE protocol: Proprietary ffe4 notifications, 0xFE packet with checksum
 
 ### Community 133 - "Variables"
 Cohesion: 0.33
@@ -669,40 +672,60 @@ Cohesion: 0.40
 Nodes (5): Nightly, Properties, Type, ScheduleExpression, ScheduleExpressionTimezone
 
 ### Community 136 - "argparse"
-Cohesion: 0.31
+Cohesion: 0.27
 Nodes (4): _download(), fetch_voice(), main(), setup.sh script
 
-### Community 138 - "source_device"
-Cohesion: 0.67
-Nodes (3): source_device, enum, type
+### Community 137 - "properties"
+Cohesion: 0.20
+Nodes (10): description, type, type, type, activity_state, age, gender, user_context (+2 more)
+
+### Community 138 - "properties"
+Cohesion: 0.20
+Nodes (10): description, type, type, type, activity_state, age, gender, user_context (+2 more)
 
 ### Community 139 - "muse2/dashboard_server.py"
 Cohesion: 0.36
 Nodes (7): ble_loop(), broadcast(), find_device(), main(), serve_http(), __init__(), ws_handler()
 
-### Community 141 - "source_device"
-Cohesion: 0.67
-Nodes (3): source_device, enum, type
+### Community 141 - "get"
+Cohesion: 0.31
+Nodes (7): config(), index(), llm_models(), test2_ui(), test3_ui(), test_ui(), tts_providers()
+
+### Community 142 - "Policies"
+Cohesion: 0.29
+Nodes (7): TableName, TableName, DynamoDBCrudPolicy, DynamoDBReadPolicy, S3WritePolicy, Policies, BucketName
+
+### Community 143 - "Function"
+Cohesion: 0.40
+Nodes (5): MemorySize, Runtime, Timeout, Globals, Function
+
+### Community 144 - "rr_intervals_ms"
+Cohesion: 0.50
+Nodes (4): rr_intervals_ms, description, items, type
+
+### Community 145 - "rr_intervals_ms"
+Cohesion: 0.50
+Nodes (4): rr_intervals_ms, description, items, type
 
 ## Knowledge Gaps
 - **89 isolated node(s):** `EEG Maturation Across Age`, `Describing a Foreground Abnormality`, `ii How to Read an EEG`, `iii How to Read an EEG`, `iv Copyright page` (+84 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 885 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **21 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 887 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **19 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Resources` connect `Resources` to `Events`, `template.yaml`, `AttributeDefinitions`, `Properties`, `PublicAccessBlockConfiguration`?**
-  _High betweenness centrality (0.028) - this node is a cross-community bridge._
+- **Why does `Resources` connect `template.yaml` to `Properties`, `Events`, `PublicAccessBlockConfiguration`, `AttributeDefinitions`?**
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
 - **What connects `EEG Maturation Across Age`, `Describing a Foreground Abnormality`, `ii How to Read an EEG` to the rest of the system?**
   _89 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Cloud API & Daily Vitals` be split into smaller, more focused modules?**
   _Cohesion score 0.05593607305936073 - nodes in this community are weakly interconnected._
-- **Why does `SpotMeasurementsTable` connect `Resources` to `template.yaml`, `AttributeDefinitions`?**
-  _High betweenness centrality (0.007) - this node is a cross-community bridge._
+- **Why does `BÁO CÁO TIẾN ĐỘ ĐỒ ÁN 2` connect `BÁO CÁO TIẾN ĐỘ ĐỒ ÁN 2` to `Cloud API & Daily Vitals`, `gateway.py`?**
+  _High betweenness centrality (0.011) - this node is a cross-community bridge._
 - **Should `Web Dashboard & Voice UI` be split into smaller, more focused modules?**
   _Cohesion score 0.07346938775510205 - nodes in this community are weakly interconnected._
-- **Why does `RawDataBucket` connect `PublicAccessBlockConfiguration` to `Resources`?**
-  _High betweenness centrality (0.006) - this node is a cross-community bridge._
 - **Should `User Profile Data Model` be split into smaller, more focused modules?**
   _Cohesion score 0.045454545454545456 - nodes in this community are weakly interconnected._
+- **Should `User Profile Data Model` be split into smaller, more focused modules?**
+  _Cohesion score 0.05 - nodes in this community are weakly interconnected._

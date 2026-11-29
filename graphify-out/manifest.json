@@ -917,42 +917,6 @@
     "ast_hash": "5df31435acd5774b87f8afaff1a1c158",
     "semantic_hash": ""
   },
-  "02_Outputs/w48_t1_anomaly_models/data/aws_measurements_yx110.json": {
-    "mtime": 1795961019.4496784,
-    "seen": 1795963348.091938,
-    "ast_hash": "11c0690162128f2950db234a41736172",
-    "semantic_hash": ""
-  },
-  "02_Outputs/w48_t1_anomaly_models/data/aws_sessions_h303.json": {
-    "mtime": 1795961019.4425135,
-    "seen": 1795963348.0919397,
-    "ast_hash": "cc11dfa3fa146cb7cd8820aaed49face",
-    "semantic_hash": ""
-  },
-  "02_Outputs/w48_t1_anomaly_models/data/checkpoint_labels.json": {
-    "mtime": 1795961019.4616282,
-    "seen": 1795963348.0919409,
-    "ast_hash": "48630849910969da9c378b1692444ae4",
-    "semantic_hash": ""
-  },
-  "02_Outputs/w48_t1_anomaly_models/results/benchmark_metrics.json": {
-    "mtime": 1795962831.1961575,
-    "seen": 1795963348.091942,
-    "ast_hash": "9c25b8df5cb2226d8b493acdb680775c",
-    "semantic_hash": ""
-  },
-  "02_Outputs/w48_t1_anomaly_models/results/best_sample_reports.json": {
-    "mtime": 1795963180.8032906,
-    "seen": 1795963348.0919433,
-    "ast_hash": "0843db9e80978192e813dcdd1d43f656",
-    "semantic_hash": ""
-  },
-  "02_Outputs/w48_t1_anomaly_models/results/generated_reports.json": {
-    "mtime": 1795962831.1975772,
-    "seen": 1795963348.091944,
-    "ast_hash": "05d396263b84e0f27f8d1dabeff11f16",
-    "semantic_hash": ""
-  },
   "03_Code/01_audio-agent/test_origin.py": {
     "mtime": 1795960054.9536822,
     "seen": 1795963348.0919673,
@@ -978,9 +942,9 @@
     "semantic_hash": ""
   },
   "03_Code/05_vitals-analysis/benchmark_w48.py": {
-    "mtime": 1795961001.9767363,
-    "seen": 1795963348.0919883,
-    "ast_hash": "8577e7b7c4a8fc5deb060cd27f7d14a5",
+    "mtime": 1795966266.033235,
+    "seen": 1795966297.8119671,
+    "ast_hash": "a17b71a802f0a634d502a73da193b221",
     "semantic_hash": ""
   },
   "04_Data/gateway/test_gateway.py": {
@@ -990,9 +954,9 @@
     "semantic_hash": ""
   },
   "00_Tasks/09_2026-W48_23-11_to_29-11.md": {
-    "mtime": 1795965802.317173,
-    "seen": 1795965818.69099,
-    "ast_hash": "32272c81c5aafe030db626e8d12a2458",
+    "mtime": 1795966286.5641937,
+    "seen": 1795966297.8120608,
+    "ast_hash": "98a39d1afa586f54661d549d3052d622",
     "semantic_hash": ""
   },
   "02_Outputs/report/03_Report_Week47_2026-11-16_to_2026-11-22.md": {
@@ -1002,15 +966,9 @@
     "semantic_hash": ""
   },
   "02_Outputs/report/04_Report_Week48_2026-11-23_to_2026-11-29.md": {
-    "mtime": 1795965806.259165,
-    "seen": 1795965818.6909957,
-    "ast_hash": "931f0c28ccf6c81f452f60e71af0f39d",
-    "semantic_hash": ""
-  },
-  "02_Outputs/w48_t1_anomaly_models/T1_model_comparison_and_sample_report.md": {
-    "mtime": 1795963401.5018911,
-    "seen": 1795965371.8116176,
-    "ast_hash": "13b7102178100aecf2cfe26531a1f5e5",
+    "mtime": 1795966283.1062007,
+    "seen": 1795966297.8139591,
+    "ast_hash": "a9b3f023234fdf5dfa9f05c8a539149f",
     "semantic_hash": ""
   },
   "02_Outputs/w48_t2_overall_score_and_sleep_scope.md": {
@@ -1025,9 +983,51 @@
     "ast_hash": "23175b7c17f7e45e7c1474714ce4dc26",
     "semantic_hash": ""
   },
-  "02_Outputs/w48_t1_anomaly_models/figures/anomaly_detection_comparison.png": {
+  "03_Code/05_vitals-analysis/data/aws_measurements_yx110.json": {
+    "mtime": 1795961019.4496784,
+    "seen": 1795966297.8119714,
+    "ast_hash": "11c0690162128f2950db234a41736172",
+    "semantic_hash": ""
+  },
+  "03_Code/05_vitals-analysis/data/aws_sessions_h303.json": {
+    "mtime": 1795961019.4425135,
+    "seen": 1795966297.8119736,
+    "ast_hash": "cc11dfa3fa146cb7cd8820aaed49face",
+    "semantic_hash": ""
+  },
+  "03_Code/05_vitals-analysis/data/checkpoint_labels.json": {
+    "mtime": 1795961019.4616282,
+    "seen": 1795966297.8119757,
+    "ast_hash": "48630849910969da9c378b1692444ae4",
+    "semantic_hash": ""
+  },
+  "03_Code/05_vitals-analysis/results/benchmark_metrics.json": {
+    "mtime": 1795962831.1961575,
+    "seen": 1795966297.8119774,
+    "ast_hash": "9c25b8df5cb2226d8b493acdb680775c",
+    "semantic_hash": ""
+  },
+  "03_Code/05_vitals-analysis/results/best_sample_reports.json": {
+    "mtime": 1795963180.8032906,
+    "seen": 1795966297.8119793,
+    "ast_hash": "0843db9e80978192e813dcdd1d43f656",
+    "semantic_hash": ""
+  },
+  "03_Code/05_vitals-analysis/results/generated_reports.json": {
+    "mtime": 1795962831.1975772,
+    "seen": 1795966297.8119812,
+    "ast_hash": "05d396263b84e0f27f8d1dabeff11f16",
+    "semantic_hash": ""
+  },
+  "02_Outputs/w48_t1_model_comparison.md": {
+    "mtime": 1795966280.0572069,
+    "seen": 1795966297.8139813,
+    "ast_hash": "67b507534632cd80c86add652ec7f328",
+    "semantic_hash": ""
+  },
+  "02_Outputs/report/04_Report_Week48/figures/anomaly_detection_comparison.png": {
     "mtime": 1795961021.895804,
-    "seen": 1795963348.0921295,
+    "seen": 1795966297.8141851,
     "ast_hash": "0667363d351328f96cd98b5ecde9063a",
     "semantic_hash": ""
   }

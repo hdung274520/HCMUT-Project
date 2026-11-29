@@ -234,15 +234,15 @@
     "semantic_hash": "ba0e7afd573bc8fb8abf43f32192d5b6"
   },
   "04_Data/gateway/test_upload.py": {
-    "mtime": 1795960797.5311124,
-    "seen": 1795963348.091998,
-    "ast_hash": "0cfec7fdf876c0bc141f6d7368f98ff8",
+    "mtime": 1795965800.0681775,
+    "seen": 1795965818.6909604,
+    "ast_hash": "46fe79ae8b20e64a61bcc3b514841a38",
     "semantic_hash": ""
   },
   "04_Data/gateway/upload.py": {
-    "mtime": 1795960796.5731173,
-    "seen": 1795963348.0919993,
-    "ast_hash": "de5d8564f5d04a35481e32950fa565e5",
+    "mtime": 1795965798.328181,
+    "seen": 1795965818.6909618,
+    "ast_hash": "86f6b9163414ae24c5a8b26e9bd46e64",
     "semantic_hash": ""
   },
   "04_Data/magene_h303/dashboard_server.py": {
@@ -384,9 +384,9 @@
     "semantic_hash": ""
   },
   "00_Tasks/99_Backlog.md": {
-    "mtime": 1795964708.6089492,
-    "seen": 1795965371.8116016,
-    "ast_hash": "e96ec325b4c7278055c6ae89f2db7824",
+    "mtime": 1795965803.8611698,
+    "seen": 1795965818.6909912,
+    "ast_hash": "2cb678810de1eb54cc9f465a859f342a",
     "semantic_hash": ""
   },
   "02_Outputs/report/01_Report_Week45_2026-09-01_to_2026-11-01.md": {
@@ -990,9 +990,9 @@
     "semantic_hash": ""
   },
   "00_Tasks/09_2026-W48_23-11_to_29-11.md": {
-    "mtime": 1795964712.9529374,
-    "seen": 1795965371.8116,
-    "ast_hash": "fa70547da498a693a618b8c1bcfb2707",
+    "mtime": 1795965802.317173,
+    "seen": 1795965818.69099,
+    "ast_hash": "32272c81c5aafe030db626e8d12a2458",
     "semantic_hash": ""
   },
   "02_Outputs/report/03_Report_Week47_2026-11-16_to_2026-11-22.md": {
@@ -1002,9 +1002,9 @@
     "semantic_hash": ""
   },
   "02_Outputs/report/04_Report_Week48_2026-11-23_to_2026-11-29.md": {
-    "mtime": 1795964717.488925,
-    "seen": 1795965371.8116093,
-    "ast_hash": "bb9f07a70bc83dd3e94c6c7c9e444362",
+    "mtime": 1795965806.259165,
+    "seen": 1795965818.6909957,
+    "ast_hash": "931f0c28ccf6c81f452f60e71af0f39d",
     "semantic_hash": ""
   },
   "02_Outputs/w48_t1_anomaly_models/T1_model_comparison_and_sample_report.md": {
