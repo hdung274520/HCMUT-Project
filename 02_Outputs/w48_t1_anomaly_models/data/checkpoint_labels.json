@@ -1,0 +1,276 @@
+{
+  "normal_control_segment": {
+    "segment_id": 4,
+    "start_idx": 445,
+    "end_idx": 542,
+    "length": 98
+  },
+  "injected_checkpoints": [
+    {
+      "checkpoint_id": "cp_artifact_pulse",
+      "type": "transient_artifact",
+      "segment_id": 1,
+      "start_idx": 45,
+      "end_idx": 45,
+      "length": 1,
+      "start_vn": "2026-10-28 22:22:18",
+      "end_vn": "2026-10-28 22:22:18",
+      "original_spo2": [
+        99
+      ],
+      "original_pulse": [
+        69
+      ],
+      "injected_spo2": [
+        99
+      ],
+      "injected_pulse": [
+        165
+      ]
+    },
+    {
+      "checkpoint_id": "cp_tachycardia",
+      "type": "sustained_tachycardia",
+      "segment_id": 2,
+      "start_idx": 100,
+      "end_idx": 109,
+      "length": 10,
+      "start_vn": "2026-10-28 22:24:01",
+      "end_vn": "2026-10-28 22:24:10",
+      "original_spo2": [
+        98,
+        98,
+        98,
+        98,
+        98,
+        98,
+        98,
+        98,
+        98,
+        98
+      ],
+      "original_pulse": [
+        74,
+        73,
+        73,
+        73,
+        69,
+        69,
+        69,
+        69,
+        69,
+        69
+      ],
+      "injected_spo2": [
+        98,
+        98,
+        98,
+        98,
+        98,
+        98,
+        98,
+        98,
+        98,
+        98
+      ],
+      "injected_pulse": [
+        118,
+        121,
+        124,
+        126,
+        128,
+        127,
+        125,
+        123,
+        120,
+        119
+      ]
+    },
+    {
+      "checkpoint_id": "cp_severe_desat",
+      "type": "severe_hypoxemia",
+      "segment_id": 2,
+      "start_idx": 150,
+      "end_idx": 155,
+      "length": 6,
+      "start_vn": "2026-10-28 22:24:51",
+      "end_vn": "2026-10-28 22:24:56",
+      "original_spo2": [
+        98,
+        98,
+        98,
+        98,
+        99,
+        99
+      ],
+      "original_pulse": [
+        85,
+        81,
+        80,
+        79,
+        78,
+        77
+      ],
+      "injected_spo2": [
+        89,
+        88,
+        87,
+        87,
+        88,
+        89
+      ],
+      "injected_pulse": [
+        96,
+        98,
+        102,
+        104,
+        101,
+        97
+      ]
+    },
+    {
+      "checkpoint_id": "cp_artifact_spo2",
+      "type": "transient_artifact",
+      "segment_id": 2,
+      "start_idx": 210,
+      "end_idx": 210,
+      "length": 1,
+      "start_vn": "2026-10-28 22:25:51",
+      "end_vn": "2026-10-28 22:25:51",
+      "original_spo2": [
+        98
+      ],
+      "original_pulse": [
+        66
+      ],
+      "injected_spo2": [
+        82
+      ],
+      "injected_pulse": [
+        66
+      ]
+    },
+    {
+      "checkpoint_id": "cp_bradycardia",
+      "type": "sustained_bradycardia",
+      "segment_id": 3,
+      "start_idx": 275,
+      "end_idx": 282,
+      "length": 8,
+      "start_vn": "2026-11-17 22:25:26",
+      "end_vn": "2026-11-17 22:25:33",
+      "original_spo2": [
+        99,
+        99,
+        99,
+        99,
+        99,
+        99,
+        99,
+        99
+      ],
+      "original_pulse": [
+        67,
+        66,
+        65,
+        66,
+        65,
+        65,
+        65,
+        65
+      ],
+      "injected_spo2": [
+        99,
+        99,
+        99,
+        99,
+        99,
+        99,
+        99,
+        99
+      ],
+      "injected_pulse": [
+        46,
+        44,
+        43,
+        42,
+        42,
+        43,
+        45,
+        46
+      ]
+    },
+    {
+      "checkpoint_id": "cp_mild_hypoxemia",
+      "type": "mild_hypoxemia",
+      "segment_id": 3,
+      "start_idx": 340,
+      "end_idx": 351,
+      "length": 12,
+      "start_vn": "2026-11-17 22:26:31",
+      "end_vn": "2026-11-17 22:26:42",
+      "original_spo2": [
+        99,
+        99,
+        99,
+        99,
+        99,
+        99,
+        99,
+        99,
+        99,
+        99,
+        99,
+        99
+      ],
+      "original_pulse": [
+        63,
+        63,
+        64,
+        64,
+        64,
+        64,
+        64,
+        64,
+        64,
+        64,
+        63,
+        62
+      ],
+      "injected_spo2": [
+        93,
+        92,
+        91,
+        91,
+        92,
+        92,
+        91,
+        91,
+        92,
+        93,
+        93,
+        94
+      ],
+      "injected_pulse": [
+        92,
+        93,
+        94,
+        95,
+        96,
+        96,
+        95,
+        94,
+        93,
+        92,
+        92,
+        91
+      ]
+    }
+  ],
+  "real_session_anomaly": {
+    "session_id": "20261117_222419",
+    "type": "sensor_no_hr",
+    "heart_rate_bpm": 0.0,
+    "duration_seconds": 50
+  }
+}

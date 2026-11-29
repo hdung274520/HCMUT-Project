@@ -1,0 +1,561 @@
+{
+  "generated_at": "2026-11-29T21:33:51+07:00",
+  "dataset": {
+    "sessions_count": 5,
+    "measurements_count": 543,
+    "segments": 4,
+    "suite_a_spo2_min": 97,
+    "suite_a_spo2_max": 100,
+    "suite_a_pulse_min": 59,
+    "suite_a_pulse_max": 91,
+    "suite_b_anomaly_points": 38
+  },
+  "chronos_load_s": 0.8,
+  "detectors": [
+    {
+      "model": "Clinical-Rules + Rolling-MAD",
+      "handles_session_hr0": true,
+      "suite_a_false_alarms": 24,
+      "suite_a_false_alarm_pct": 4.42,
+      "suite_b_tp": 38,
+      "suite_b_fp": 30,
+      "suite_b_fn": 0,
+      "suite_b_precision": 0.559,
+      "suite_b_recall": 1.0,
+      "suite_b_f1": 0.717,
+      "seg4_normal_false_alarms": 7,
+      "yx110_events_detected_of_5": 5,
+      "total_events_detected_of_6": 6,
+      "checkpoint_hits": {
+        "cp_artifact_pulse": true,
+        "cp_tachycardia": true,
+        "cp_severe_desat": true,
+        "cp_artifact_spo2": true,
+        "cp_bradycardia": true,
+        "cp_mild_hypoxemia": true
+      },
+      "runtime_suite_a_s": 0.0338,
+      "runtime_suite_b_s": 0.0358
+    },
+    {
+      "model": "Isolation Forest (sklearn)",
+      "handles_session_hr0": false,
+      "suite_a_false_alarms": 38,
+      "suite_a_false_alarm_pct": 7.0,
+      "suite_b_tp": 29,
+      "suite_b_fp": 9,
+      "suite_b_fn": 9,
+      "suite_b_precision": 0.763,
+      "suite_b_recall": 0.763,
+      "suite_b_f1": 0.763,
+      "seg4_normal_false_alarms": 0,
+      "yx110_events_detected_of_5": 5,
+      "total_events_detected_of_6": 5,
+      "checkpoint_hits": {
+        "cp_artifact_pulse": true,
+        "cp_tachycardia": true,
+        "cp_severe_desat": true,
+        "cp_artifact_spo2": true,
+        "cp_bradycardia": true,
+        "cp_mild_hypoxemia": true
+      },
+      "runtime_suite_a_s": 0.2005,
+      "runtime_suite_b_s": 0.1983
+    },
+    {
+      "model": "Local Outlier Factor (sklearn)",
+      "handles_session_hr0": false,
+      "suite_a_false_alarms": 38,
+      "suite_a_false_alarm_pct": 7.0,
+      "suite_b_tp": 17,
+      "suite_b_fp": 21,
+      "suite_b_fn": 21,
+      "suite_b_precision": 0.447,
+      "suite_b_recall": 0.447,
+      "suite_b_f1": 0.447,
+      "seg4_normal_false_alarms": 1,
+      "yx110_events_detected_of_5": 5,
+      "total_events_detected_of_6": 5,
+      "checkpoint_hits": {
+        "cp_artifact_pulse": true,
+        "cp_tachycardia": true,
+        "cp_severe_desat": true,
+        "cp_artifact_spo2": true,
+        "cp_bradycardia": true,
+        "cp_mild_hypoxemia": true
+      },
+      "runtime_suite_a_s": 0.0114,
+      "runtime_suite_b_s": 0.0095
+    },
+    {
+      "model": "Chronos-Bolt-Tiny (Amazon)",
+      "handles_session_hr0": false,
+      "suite_a_false_alarms": 0,
+      "suite_a_false_alarm_pct": 0.0,
+      "suite_b_tp": 7,
+      "suite_b_fp": 8,
+      "suite_b_fn": 31,
+      "suite_b_precision": 0.467,
+      "suite_b_recall": 0.184,
+      "suite_b_f1": 0.264,
+      "seg4_normal_false_alarms": 0,
+      "yx110_events_detected_of_5": 5,
+      "total_events_detected_of_6": 5,
+      "checkpoint_hits": {
+        "cp_artifact_pulse": true,
+        "cp_tachycardia": true,
+        "cp_severe_desat": true,
+        "cp_artifact_spo2": true,
+        "cp_bradycardia": true,
+        "cp_mild_hypoxemia": true
+      },
+      "runtime_suite_a_s": 0.376,
+      "runtime_suite_b_s": 0.2802
+    }
+  ],
+  "clinical_episodes_suite_a": [
+    {
+      "segment_id": 1,
+      "start_idx": 10,
+      "end_idx": 15,
+      "start_vn": "2026-10-28 22:21:43",
+      "end_vn": "2026-10-28 22:21:48",
+      "reasons": [
+        "pulse_mad_spike"
+      ],
+      "spo2_min": 99,
+      "spo2_max": 99,
+      "pulse_min": 80,
+      "pulse_max": 83,
+      "length": 6,
+      "classification": "sustained_episode"
+    },
+    {
+      "segment_id": 2,
+      "start_idx": 146,
+      "end_idx": 149,
+      "start_vn": "2026-10-28 22:24:47",
+      "end_vn": "2026-10-28 22:24:50",
+      "reasons": [
+        "pulse_mad_spike"
+      ],
+      "spo2_min": 98,
+      "spo2_max": 98,
+      "pulse_min": 87,
+      "pulse_max": 91,
+      "length": 4,
+      "classification": "sustained_episode"
+    },
+    {
+      "segment_id": 3,
+      "start_idx": 385,
+      "end_idx": 389,
+      "start_vn": "2026-11-17 22:27:16",
+      "end_vn": "2026-11-17 22:27:20",
+      "reasons": [
+        "pulse_mad_spike"
+      ],
+      "spo2_min": 99,
+      "spo2_max": 99,
+      "pulse_min": 69,
+      "pulse_max": 70,
+      "length": 5,
+      "classification": "sustained_episode"
+    },
+    {
+      "segment_id": 3,
+      "start_idx": 439,
+      "end_idx": 440,
+      "start_vn": "2026-11-17 22:28:10",
+      "end_vn": "2026-11-17 22:28:11",
+      "reasons": [
+        "pulse_mad_spike"
+      ],
+      "spo2_min": 99,
+      "spo2_max": 99,
+      "pulse_min": 70,
+      "pulse_max": 70,
+      "length": 2,
+      "classification": "transient_artifact"
+    },
+    {
+      "segment_id": 4,
+      "start_idx": 487,
+      "end_idx": 493,
+      "start_vn": "2026-11-17 22:39:12",
+      "end_vn": "2026-11-17 22:39:18",
+      "reasons": [
+        "pulse_mad_spike"
+      ],
+      "spo2_min": 99,
+      "spo2_max": 99,
+      "pulse_min": 66,
+      "pulse_max": 67,
+      "length": 7,
+      "classification": "sustained_episode"
+    }
+  ],
+  "clinical_episodes_suite_b": [
+    {
+      "segment_id": 1,
+      "start_idx": 10,
+      "end_idx": 15,
+      "start_vn": "2026-10-28 22:21:43",
+      "end_vn": "2026-10-28 22:21:48",
+      "reasons": [
+        "pulse_mad_spike"
+      ],
+      "spo2_min": 99,
+      "spo2_max": 99,
+      "pulse_min": 80,
+      "pulse_max": 83,
+      "length": 6,
+      "classification": "sustained_episode"
+    },
+    {
+      "segment_id": 1,
+      "start_idx": 45,
+      "end_idx": 46,
+      "start_vn": "2026-10-28 22:22:18",
+      "end_vn": "2026-10-28 22:22:19",
+      "reasons": [
+        "pulse_jump",
+        "pulse_mad_spike",
+        "tachycardia"
+      ],
+      "spo2_min": 99,
+      "spo2_max": 99,
+      "pulse_min": 69,
+      "pulse_max": 165,
+      "length": 2,
+      "classification": "transient_artifact"
+    },
+    {
+      "segment_id": 2,
+      "start_idx": 100,
+      "end_idx": 110,
+      "start_vn": "2026-10-28 22:24:01",
+      "end_vn": "2026-10-28 22:24:11",
+      "reasons": [
+        "pulse_jump",
+        "pulse_mad_spike",
+        "tachycardia"
+      ],
+      "spo2_min": 98,
+      "spo2_max": 98,
+      "pulse_min": 69,
+      "pulse_max": 128,
+      "length": 11,
+      "classification": "sustained_episode"
+    },
+    {
+      "segment_id": 2,
+      "start_idx": 146,
+      "end_idx": 156,
+      "start_vn": "2026-10-28 22:24:47",
+      "end_vn": "2026-10-28 22:24:57",
+      "reasons": [
+        "pulse_jump",
+        "pulse_mad_spike",
+        "severe_hypoxemia",
+        "spo2_jump",
+        "spo2_mad_spike",
+        "tachycardia"
+      ],
+      "spo2_min": 87,
+      "spo2_max": 98,
+      "pulse_min": 76,
+      "pulse_max": 104,
+      "length": 11,
+      "classification": "sustained_episode"
+    },
+    {
+      "segment_id": 2,
+      "start_idx": 210,
+      "end_idx": 211,
+      "start_vn": "2026-10-28 22:25:51",
+      "end_vn": "2026-10-28 22:25:52",
+      "reasons": [
+        "severe_hypoxemia",
+        "spo2_jump",
+        "spo2_mad_spike"
+      ],
+      "spo2_min": 82,
+      "spo2_max": 98,
+      "pulse_min": 66,
+      "pulse_max": 66,
+      "length": 2,
+      "classification": "transient_artifact"
+    },
+    {
+      "segment_id": 3,
+      "start_idx": 275,
+      "end_idx": 283,
+      "start_vn": "2026-11-17 22:25:26",
+      "end_vn": "2026-11-17 22:25:34",
+      "reasons": [
+        "bradycardia",
+        "pulse_jump",
+        "pulse_mad_spike"
+      ],
+      "spo2_min": 99,
+      "spo2_max": 99,
+      "pulse_min": 42,
+      "pulse_max": 67,
+      "length": 9,
+      "classification": "sustained_episode"
+    },
+    {
+      "segment_id": 3,
+      "start_idx": 340,
+      "end_idx": 352,
+      "start_vn": "2026-11-17 22:26:31",
+      "end_vn": "2026-11-17 22:26:43",
+      "reasons": [
+        "hypoxemia",
+        "pulse_jump",
+        "pulse_mad_spike",
+        "spo2_jump",
+        "spo2_mad_spike"
+      ],
+      "spo2_min": 91,
+      "spo2_max": 99,
+      "pulse_min": 63,
+      "pulse_max": 96,
+      "length": 13,
+      "classification": "sustained_episode"
+    },
+    {
+      "segment_id": 3,
+      "start_idx": 385,
+      "end_idx": 389,
+      "start_vn": "2026-11-17 22:27:16",
+      "end_vn": "2026-11-17 22:27:20",
+      "reasons": [
+        "pulse_mad_spike"
+      ],
+      "spo2_min": 99,
+      "spo2_max": 99,
+      "pulse_min": 69,
+      "pulse_max": 70,
+      "length": 5,
+      "classification": "sustained_episode"
+    },
+    {
+      "segment_id": 3,
+      "start_idx": 439,
+      "end_idx": 440,
+      "start_vn": "2026-11-17 22:28:10",
+      "end_vn": "2026-11-17 22:28:11",
+      "reasons": [
+        "pulse_mad_spike"
+      ],
+      "spo2_min": 99,
+      "spo2_max": 99,
+      "pulse_min": 70,
+      "pulse_max": 70,
+      "length": 2,
+      "classification": "transient_artifact"
+    },
+    {
+      "segment_id": 4,
+      "start_idx": 487,
+      "end_idx": 493,
+      "start_vn": "2026-11-17 22:39:12",
+      "end_vn": "2026-11-17 22:39:18",
+      "reasons": [
+        "pulse_mad_spike"
+      ],
+      "spo2_min": 99,
+      "spo2_max": 99,
+      "pulse_min": 66,
+      "pulse_max": 67,
+      "length": 7,
+      "classification": "sustained_episode"
+    }
+  ],
+  "llm_summary": [
+    {
+      "model": "Qwen/Qwen2.5-0.5B-Instruct",
+      "mode": "standalone_suite_b",
+      "load_s": 83.96,
+      "gen_s": 59.56,
+      "tokens_generated": 220,
+      "total_numbers": 16,
+      "matched_numbers": 16,
+      "fabricated_numbers": [],
+      "fabricated_count": 0,
+      "numeric_accuracy_pct": 100.0,
+      "event_score": {
+        "mentions_hr0_session": true,
+        "mentions_tachycardia": false,
+        "mentions_bradycardia": false,
+        "mentions_mild_hypoxemia": false,
+        "mentions_severe_desat": false,
+        "mentions_artifacts": true,
+        "events_found": 2,
+        "events_total": 6
+      }
+    },
+    {
+      "model": "Qwen/Qwen2.5-0.5B-Instruct",
+      "mode": "hybrid_suite_a",
+      "load_s": 83.96,
+      "gen_s": 40.99,
+      "tokens_generated": 220,
+      "total_numbers": 17,
+      "matched_numbers": 17,
+      "fabricated_numbers": [],
+      "fabricated_count": 0,
+      "numeric_accuracy_pct": 100.0,
+      "event_score": {
+        "mentions_hr0_session": false,
+        "states_normal_yx110": false
+      }
+    },
+    {
+      "model": "Qwen/Qwen2.5-0.5B-Instruct",
+      "mode": "hybrid_suite_b",
+      "load_s": 83.96,
+      "gen_s": 55.42,
+      "tokens_generated": 220,
+      "total_numbers": 6,
+      "matched_numbers": 6,
+      "fabricated_numbers": [],
+      "fabricated_count": 0,
+      "numeric_accuracy_pct": 100.0,
+      "event_score": {
+        "mentions_hr0_session": true,
+        "mentions_tachycardia": false,
+        "mentions_bradycardia": false,
+        "mentions_mild_hypoxemia": false,
+        "mentions_severe_desat": false,
+        "mentions_artifacts": true,
+        "events_found": 2,
+        "events_total": 6
+      }
+    },
+    {
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "mode": "standalone_suite_b",
+      "load_s": 255.15,
+      "gen_s": 161.18,
+      "tokens_generated": 220,
+      "total_numbers": 25,
+      "matched_numbers": 25,
+      "fabricated_numbers": [],
+      "fabricated_count": 0,
+      "numeric_accuracy_pct": 100.0,
+      "event_score": {
+        "mentions_hr0_session": true,
+        "mentions_tachycardia": false,
+        "mentions_bradycardia": false,
+        "mentions_mild_hypoxemia": false,
+        "mentions_severe_desat": false,
+        "mentions_artifacts": false,
+        "events_found": 1,
+        "events_total": 6
+      }
+    },
+    {
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "mode": "hybrid_suite_a",
+      "load_s": 255.15,
+      "gen_s": 113.37,
+      "tokens_generated": 220,
+      "total_numbers": 27,
+      "matched_numbers": 26,
+      "fabricated_numbers": [
+        "202"
+      ],
+      "fabricated_count": 1,
+      "numeric_accuracy_pct": 96.3,
+      "event_score": {
+        "mentions_hr0_session": false,
+        "states_normal_yx110": false
+      }
+    },
+    {
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "mode": "hybrid_suite_b",
+      "load_s": 255.15,
+      "gen_s": 131.34,
+      "tokens_generated": 220,
+      "total_numbers": 13,
+      "matched_numbers": 13,
+      "fabricated_numbers": [],
+      "fabricated_count": 0,
+      "numeric_accuracy_pct": 100.0,
+      "event_score": {
+        "mentions_hr0_session": true,
+        "mentions_tachycardia": false,
+        "mentions_bradycardia": true,
+        "mentions_mild_hypoxemia": false,
+        "mentions_severe_desat": false,
+        "mentions_artifacts": true,
+        "events_found": 3,
+        "events_total": 6
+      }
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+      "mode": "standalone_suite_b",
+      "load_s": 297.26,
+      "gen_s": 257.16,
+      "tokens_generated": 220,
+      "total_numbers": 7,
+      "matched_numbers": 7,
+      "fabricated_numbers": [],
+      "fabricated_count": 0,
+      "numeric_accuracy_pct": 100.0,
+      "event_score": {
+        "mentions_hr0_session": true,
+        "mentions_tachycardia": true,
+        "mentions_bradycardia": false,
+        "mentions_mild_hypoxemia": false,
+        "mentions_severe_desat": false,
+        "mentions_artifacts": true,
+        "events_found": 3,
+        "events_total": 6
+      }
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+      "mode": "hybrid_suite_a",
+      "load_s": 297.26,
+      "gen_s": 159.14,
+      "tokens_generated": 220,
+      "total_numbers": 23,
+      "matched_numbers": 23,
+      "fabricated_numbers": [],
+      "fabricated_count": 0,
+      "numeric_accuracy_pct": 100.0,
+      "event_score": {
+        "mentions_hr0_session": false,
+        "states_normal_yx110": false
+      }
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+      "mode": "hybrid_suite_b",
+      "load_s": 297.26,
+      "gen_s": 193.31,
+      "tokens_generated": 220,
+      "total_numbers": 31,
+      "matched_numbers": 31,
+      "fabricated_numbers": [],
+      "fabricated_count": 0,
+      "numeric_accuracy_pct": 100.0,
+      "event_score": {
+        "mentions_hr0_session": false,
+        "mentions_tachycardia": false,
+        "mentions_bradycardia": true,
+        "mentions_mild_hypoxemia": true,
+        "mentions_severe_desat": false,
+        "mentions_artifacts": true,
+        "events_found": 3,
+        "events_total": 6
+      }
+    }
+  ]
+}

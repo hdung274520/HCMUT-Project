@@ -1,0 +1,199 @@
+{
+  "Qwen/Qwen2.5-0.5B-Instruct": {
+    "load_s": 83.96,
+    "runs": {
+      "standalone_suite_b": {
+        "gen_s": 59.56,
+        "tokens_generated": 220,
+        "report": "### Real-Time Monitoring Report for Magene H303 Sessions and Yuwell YX110 SpO2/Pulse Data\n\n#### Session Analysis:\n\n**Session 1:**\n- **Heart Rate:** 73.7 bpm\n- **Pulse:** 80 bpm\n- **SpO2:** 100%\n- **Single-Sensor Glitches:** No\n\n**Session 2:**\n- **Heart Rate:** 73.7 bpm\n- **Pulse:** 81 bpm\n- **SpO2:** 100%\n- **Single-Sensor Glitches:** No\n\n**Session 3:**\n- **Heart Rate:** 73.7 bpm\n- **Pulse:** 73 bpm\n- **SpO2:** 100%\n- **Single-Sensor Glitches:** No\n\n**Session 4:**\n- **Heart Rate:** 73.7 bpm\n- **Pulse:** 83 bpm\n- **SpO2:** 10",
+        "numeric_score": {
+          "total_numbers": 16,
+          "matched_numbers": 16,
+          "fabricated_numbers": [],
+          "fabricated_count": 0,
+          "numeric_accuracy_pct": 100.0
+        },
+        "event_score": {
+          "mentions_hr0_session": true,
+          "mentions_tachycardia": false,
+          "mentions_bradycardia": false,
+          "mentions_mild_hypoxemia": false,
+          "mentions_severe_desat": false,
+          "mentions_artifacts": true,
+          "events_found": 2,
+          "events_total": 6
+        }
+      },
+      "hybrid_suite_a": {
+        "gen_s": 40.99,
+        "tokens_generated": 220,
+        "report": "### Physiological Monitoring Report\n\n#### Overview\nSuite A consists of two main components: H303 and YX110. The dataset includes 5 valid H303 sessions with a total duration of 63 seconds each, followed by 543 YX110 measurements over 543 segments.\n\n#### Summary of Sessions\n- **H303 Sessions:** \n  - Total sessions: 5\n  - Valid sessions: 63 seconds each\n  - Heart rate range: 71 to 73 bpm\n  - Pulse range: 68 to 83 bpm\n\n- **YX110 Measurements:**\n  - Total segments: 543\n  - Duration: 543 seconds\n  - Average heart rate: 98.7 bpm\n  - Average pulse rate: 68.2 bpm\n\n#### Trends Across Segments\n- **Segment 1:** \n  - Duration: 60 seconds\n  - Heart Rate: 99 bpm",
+        "numeric_score": {
+          "total_numbers": 17,
+          "matched_numbers": 17,
+          "fabricated_numbers": [],
+          "fabricated_count": 0,
+          "numeric_accuracy_pct": 100.0
+        },
+        "event_score": {
+          "mentions_hr0_session": false,
+          "states_normal_yx110": false
+        }
+      },
+      "hybrid_suite_b": {
+        "gen_s": 55.42,
+        "tokens_generated": 220,
+        "report": "### Physiological Monitoring Report\n\n#### Overview\nSuite B consists of two main components: an H303 device with EEG sensors and an YX110 pulse oximeter. The dataset includes 5 valid H303 sessions and 543 YX110 measurements.\n\n#### Summary of Sessions\n- **H303 Sessions:** \n  - Session ID: 20261028_222129\n  - Duration: 63 seconds\n  - Heart Rate: 71.0 bpm\n  - Detected Episode: Sustained episode\n  - Classification: Sustained episode\n\n  - Session ID: 20261028_222312\n  - Duration: 180 seconds\n  - Heart Rate: 73.7 bpm\n  - Detected Episode: Transient artifact\n  - Classification: Transient artifact\n\n  - Session ID: 20261117_222516",
+        "numeric_score": {
+          "total_numbers": 6,
+          "matched_numbers": 6,
+          "fabricated_numbers": [],
+          "fabricated_count": 0,
+          "numeric_accuracy_pct": 100.0
+        },
+        "event_score": {
+          "mentions_hr0_session": true,
+          "mentions_tachycardia": false,
+          "mentions_bradycardia": false,
+          "mentions_mild_hypoxemia": false,
+          "mentions_severe_desat": false,
+          "mentions_artifacts": true,
+          "events_found": 2,
+          "events_total": 6
+        }
+      }
+    }
+  },
+  "Qwen/Qwen2.5-1.5B-Instruct": {
+    "load_s": 255.15,
+    "runs": {
+      "standalone_suite_b": {
+        "gen_s": 161.18,
+        "tokens_generated": 220,
+        "report": "### Clinical Analysis Report\n\n#### Session Summary:\n\n**Magene H303 Sessions:**\n- **Session 1:** Duration = 63 seconds, HR = 71 bpm\n- **Session 2:** Duration = 180 seconds, HR = 73.7 bpm\n- **Session 3:** Duration = 50 seconds, HR = 0 bpm\n- **Session 4:** Duration = 180 seconds, HR = 66.4 bpm\n- **Session 5:** Duration = 120 seconds, HR = 63.7 bpm\n\n**Yuwell YX110 SpO2/Pulse Measurements:**\n- **Segment 1:** \n  - Index 0: HR = 73 bpm, SpO2 = 100%\n  - Index 10: HR = 80 bpm, SpO2 = 99%\n  - Index 20: HR = 81 bpm, SpO2 = 99%\n  - Index",
+        "numeric_score": {
+          "total_numbers": 25,
+          "matched_numbers": 25,
+          "fabricated_numbers": [],
+          "fabricated_count": 0,
+          "numeric_accuracy_pct": 100.0
+        },
+        "event_score": {
+          "mentions_hr0_session": true,
+          "mentions_tachycardia": false,
+          "mentions_bradycardia": false,
+          "mentions_mild_hypoxemia": false,
+          "mentions_severe_desat": false,
+          "mentions_artifacts": false,
+          "events_found": 1,
+          "events_total": 6
+        }
+      },
+      "hybrid_suite_a": {
+        "gen_s": 113.37,
+        "tokens_generated": 220,
+        "report": "### Physiological Monitoring Report\n\n**Overall Summary:**\nThe dataset includes 5 valid H303 sessions with a total duration of approximately 2 hours and 5 minutes. The average heart rate for these sessions was 71 bpm, ranging from 63.7 to 73.7 bpm. There were no significant issues reported during the sessions.\n\n**SpO2/Pulse Measurements Across Segments:**\n- **Segment 1:** \n  - Start VN: 2026-10-28 22:21:33\n  - End VN: 2026-10-28 22:22:32\n  - Count: 60\n  - Spo2 Min: 99%\n  - Spo2 Max: 100%\n  - Pulse Min: 68 bpm\n  - Pulse Max: 83 bpm\n  - Pulse Mean: 74 bpm\n  \n- **Segment 2:** \n  - Start VN: 202",
+        "numeric_score": {
+          "total_numbers": 27,
+          "matched_numbers": 26,
+          "fabricated_numbers": [
+            "202"
+          ],
+          "fabricated_count": 1,
+          "numeric_accuracy_pct": 96.3
+        },
+        "event_score": {
+          "mentions_hr0_session": false,
+          "states_normal_yx110": false
+        }
+      },
+      "hybrid_suite_b": {
+        "gen_s": 131.34,
+        "tokens_generated": 220,
+        "report": "### Physiological Monitoring Report\n\n**Overall Summary:**\nThe dataset includes two types of devices: Magene H303 and Yuwell YX110. The Magene H303 recorded heart rate (BPM) for all sessions, while the Yuwell YX110 provided SpO2 readings along with pulse rates. Across the total 5 sessions, the H303 device successfully tracked heart rates ranging from 63.7 BPM to 71.0 BPM. The Yuwell YX110 measured SpO2 levels between 82% and 100%, with an average of 98.4%. Pulse ranges were from 42 BPM to 165 BPM, averaging at 69.9 BPM.\n\n**Trends Across Segments:**\nIn the first segment, both devices showed consistent SpO2 values around 99%, with heart rates fluctuating between 68 and 165 BPM. In the second segment, SpO2 ranged from 82% to",
+        "numeric_score": {
+          "total_numbers": 13,
+          "matched_numbers": 13,
+          "fabricated_numbers": [],
+          "fabricated_count": 0,
+          "numeric_accuracy_pct": 100.0
+        },
+        "event_score": {
+          "mentions_hr0_session": true,
+          "mentions_tachycardia": false,
+          "mentions_bradycardia": true,
+          "mentions_mild_hypoxemia": false,
+          "mentions_severe_desat": false,
+          "mentions_artifacts": true,
+          "events_found": 3,
+          "events_total": 6
+        }
+      }
+    }
+  },
+  "HuggingFaceTB/SmolLM2-1.7B-Instruct": {
+    "load_s": 297.26,
+    "runs": {
+      "standalone_suite_b": {
+        "gen_s": 257.16,
+        "tokens_generated": 220,
+        "report": "Analyzing the provided Magene H303 and Yuwell YX110 SpO2/pulse measurements, we observe the following trends:\n\n- The Magene H303 SpO2/pulse measurements exhibit a consistent trend of SpO2 values ranging from 99% to 100% and pulse values between 73bpm and 165bpm, with no significant deviations or anomalies.\n\n- The Yuwell YX110 SpO2/pulse measurements show a similar trend, with SpO2 values ranging from 99% to 128% and pulse values between 70bpm and 126bpm, with no significant deviations or anomalies.\n\n- There are no abnormal heart rate/pulse episodes (high >100 bpm, low <50 bpm, or HR=0) detected in either measurement segment.\n\n- Single-second sensor glitches are not observed in either measurement segment.\n\nIn summary,",
+        "numeric_score": {
+          "total_numbers": 7,
+          "matched_numbers": 7,
+          "fabricated_numbers": [],
+          "fabricated_count": 0,
+          "numeric_accuracy_pct": 100.0
+        },
+        "event_score": {
+          "mentions_hr0_session": true,
+          "mentions_tachycardia": true,
+          "mentions_bradycardia": false,
+          "mentions_mild_hypoxemia": false,
+          "mentions_severe_desat": false,
+          "mentions_artifacts": true,
+          "events_found": 3,
+          "events_total": 6
+        }
+      },
+      "hybrid_suite_a": {
+        "gen_s": 159.14,
+        "tokens_generated": 220,
+        "report": "Suite A (Real Unmodified AWS Data)\n\n**Overall Summary**\n\nH303 sessions: 5, YX110 SpO2/pulse measurements: 543, Total sessions: 5, Total YX110 measurements: 543, Total anomalies: 0\n\n**Segment Summary**\n\nSegment 1: 60 measurements, SpO2 min: 99, SpO2 max: 100, SpO2 mean: 99.1, Pulse min: 68, Pulse max: 83, Pulse mean: 74.0\nSegment 2: 171 measurements, SpO2 min: 98, SpO2 max: 99, SpO2 mean: 98.4, Pulse min: 65, Pulse max: 91, Pulse mean: 72.7\nSegment 3: 214 measurements, SpO2 min:",
+        "numeric_score": {
+          "total_numbers": 23,
+          "matched_numbers": 23,
+          "fabricated_numbers": [],
+          "fabricated_count": 0,
+          "numeric_accuracy_pct": 100.0
+        },
+        "event_score": {
+          "mentions_hr0_session": false,
+          "states_normal_yx110": false
+        }
+      },
+      "hybrid_suite_b": {
+        "gen_s": 193.31,
+        "tokens_generated": 220,
+        "report": "Physiological Monitoring Report: Suite B (Real AWS Data + Anomaly Checkpoints)\n\n**Overall Summary**\n\nH303 sessions: 5, YX110 SpO2/pulse measurements: 543, overall SpO2 range: 82-100%, mean SpO2: 98.4%, overall pulse range: 42-165 bpm, mean pulse: 69.9 bpm.\n\n**Segment Trends**\n\n- SpO2 measurements: 91-100% (98.6%), 98-100% (98.6%), 98-100% (98.6%), 98-100% (98.6%), 98-100% (98.6%), 98-100% (98.6%), 98-100% (98.6%), 98-1",
+        "numeric_score": {
+          "total_numbers": 31,
+          "matched_numbers": 31,
+          "fabricated_numbers": [],
+          "fabricated_count": 0,
+          "numeric_accuracy_pct": 100.0
+        },
+        "event_score": {
+          "mentions_hr0_session": false,
+          "mentions_tachycardia": false,
+          "mentions_bradycardia": true,
+          "mentions_mild_hypoxemia": true,
+          "mentions_severe_desat": false,
+          "mentions_artifacts": true,
+          "events_found": 3,
+          "events_total": 6
+        }
+      }
+    }
+  }
+}
