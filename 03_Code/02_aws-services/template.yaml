@@ -42,6 +42,19 @@ Resources:
         - { AttributeName: user_id, KeyType: HASH }
         - { AttributeName: date, KeyType: RANGE }
 
+  RawDataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
   SensorApi:
     Type: AWS::Serverless::Api
     Properties:
@@ -69,13 +82,19 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref SessionsTable
+          RAW_BUCKET: !Ref RawDataBucket
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref SessionsTable
+        - S3WritePolicy:
+            BucketName: !Ref RawDataBucket
       Events:
         Post:
           Type: Api
           Properties: { RestApiId: !Ref SensorApi, Path: /sessions, Method: post }
+        RawUploadUrl:
+          Type: Api
+          Properties: { RestApiId: !Ref SensorApi, Path: /sessions/raw-url, Method: post }
         Get:
           Type: Api
           Properties: { RestApiId: !Ref SensorApi, Path: /sessions, Method: get, Auth: { ApiKeyRequired: false } }   # public read for the Pages dashboard
@@ -132,3 +151,5 @@ Outputs:
     Value: !Sub "https://${SensorApi}.execute-api.${AWS::Region}.amazonaws.com/dev"
   ApiKeyId:
     Value: !Ref SensorApiApiKey   # key SAM creates for the usage plan
+  RawBucketName:
+    Value: !Ref RawDataBucket

@@ -63,6 +63,8 @@ collected = {"h303_bpm": [], "ppg_bpm": [], "rmssd_ms": [], "eeg": []}
 
 
 def raw(device, uuid, data):
+    if raw_file is None or raw_file.closed:
+        return
     raw_file.write(json.dumps({"t": datetime.now(timezone.utc).isoformat(), "device": device,
                                "uuid": uuid, "raw_hex": bytes(data).hex()}) + "\n")
 
@@ -148,7 +150,8 @@ async def start_muse(client):
 async def features_loop(q):
     while True:
         await asyncio.sleep(1)
-        raw_file.flush()
+        if raw_file and not raw_file.closed:
+            raw_file.flush()
         ts = now()
         n = min(len(b) for b in eeg.values())
         if n >= EEG_HZ * 2:
@@ -169,6 +172,19 @@ async def features_loop(q):
             q.put("hr", ts, {"source": "muse2_ppg", "hr_bpm": bpm}, "muse2")
 
 
+def save_summary(q, sessions_dir, summary):
+    """Persist summary JSON and enqueue upload unless the session recorded no heart rate (HR = 0)."""
+    meta = summary["metadata"]
+    hr = summary["summary_insights"]["average_vitals"]["heart_rate_bpm"]
+    if not hr:
+        print(f"Session {meta['session_id']} skipped: no heart rate ({meta['duration_seconds']} s)", flush=True)
+        return False
+    (sessions_dir / f"{meta['session_id']}_summary.json").write_text(json.dumps(summary, indent=2))
+    q.put("session", meta["timestamp_start"], summary)
+    print(f"Session {meta['session_id']} saved: {meta['duration_seconds']} s, HR {hr}", flush=True)
+    return True
+
+
 async def main(minutes, session_type):
     global raw_file
     q = Queue(Path(__file__).parent / "queue.db")
@@ -182,10 +198,7 @@ async def main(minutes, session_type):
         raw_file.close()
         summary = summarize(session_id, session_type, start, datetime.now(timezone.utc), devices,
                             collected["h303_bpm"], collected["ppg_bpm"], collected["rmssd_ms"], collected["eeg"])
-        (SESSIONS_DIR / f"{session_id}_summary.json").write_text(json.dumps(summary, indent=2))
-        q.put("session", summary["metadata"]["timestamp_start"], summary)
-        print(f"Session {session_id} saved: {summary['metadata']['duration_seconds']} s, "
-              f"HR {summary['summary_insights']['average_vitals']['heart_rate_bpm']}", flush=True)
+        save_summary(q, SESSIONS_DIR, summary)
 
 
 async def run_all(q, minutes):

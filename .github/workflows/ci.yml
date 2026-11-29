@@ -29,3 +29,9 @@ jobs:
       - name: Validate JSON Schemas
         run: |
           python 03_Code/validate_schemas.py
+
+      - name: Verify Lambda schema copies match 04_Data/schemas
+        run: |
+          for f in active_session_schema.json daily_vitals_schema.json spot_measurement_schema.json; do
+            diff -u "04_Data/schemas/$f" "03_Code/02_aws-services/src/$f"
+          done

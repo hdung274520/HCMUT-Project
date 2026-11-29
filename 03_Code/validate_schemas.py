@@ -17,6 +17,12 @@ except ImportError:
 # Đường dẫn thư mục (tính động tương đối theo vị trí tệp mã nguồn)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMAS_DIR = os.path.join(BASE_DIR, "04_Data", "schemas")
+AWS_SCHEMAS_DIR = os.path.join(BASE_DIR, "03_Code", "02_aws-services", "src")
+SYNCED_SCHEMAS = (
+    "active_session_schema.json",
+    "daily_vitals_schema.json",
+    "spot_measurement_schema.json",
+)
 
 
 def load_schema(name):
@@ -431,6 +437,20 @@ def run_tests():
     except jsonschema.exceptions.ValidationError:
         print(" -> SUCCESS: Số đo SpO2 thiếu giá trị bị từ chối đúng.")
         
+    # 6. Kiểm tra 2 bản sao schema giữa 04_Data/schemas/ và 03_Code/02_aws-services/src/ giống nhau
+    print("\n6. Kiểm tra đồng bộ bản sao schema cho AWS Lambda...")
+    for name in SYNCED_SCHEMAS:
+        src_path = os.path.join(SCHEMAS_DIR, name)
+        dst_path = os.path.join(AWS_SCHEMAS_DIR, name)
+        if not os.path.exists(dst_path):
+            print(f" -> ERROR: Thiếu bản sao schema tại {dst_path}")
+            return False
+        with open(src_path, "rb") as f1, open(dst_path, "rb") as f2:
+            if f1.read() != f2.read():
+                print(f" -> ERROR: Bản sao {name} trong 03_Code/02_aws-services/src/ khác với 04_Data/schemas/")
+                return False
+    print(" -> SUCCESS: Toàn bộ bản sao schema Lambda khớp 100% với 04_Data/schemas/.")
+
     print("\n=== TOÀN BỘ KIỂM THỬ XÁC THỰC THÀNH CÔNG (100% OK) ===")
     return True
 
