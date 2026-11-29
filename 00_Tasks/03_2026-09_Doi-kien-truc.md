@@ -1,10 +1,9 @@
-# Giai đoạn 3: Đổi kiến trúc và thiết bị đeo (01/09 – 28/09/2026)
+# Giai đoạn 3: Đổi kiến trúc và thiết bị đeo (20/09 – 28/09/2026)
 
 **Mục tiêu:** dựng backend AWS đầu tiên, rồi chốt kiến trúc mới, trong đó Raspberry Pi là cổng dữ liệu duy nhất.
 
 ## Tasks
 
-- [ ] *01/09 – 19/09: chưa ghi lại (git không có commit trong khoảng này, báo cáo Week45 cũng còn TODO)*
 - [x] Dựng thử backend serverless bằng AWS SAM, kèm CI/CD trên GitHub (`371664f`)
 - [x] Sửa CI: đường dẫn schema, tên stack SAM (`6b584ec`, `d826d41`)
 - [x] Gỡ backend SAM và workflow deploy để làm lại theo kiến trúc mới (`fab019c`)
