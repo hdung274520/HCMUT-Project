@@ -20,8 +20,8 @@ class FasterWhisperSTT(BaseSTT):
         from faster_whisper import WhisperModel
         from .config import resolve_whisper_model
 
-        self.lang = "en"
-        self.model_name = model or resolve_whisper_model()
+        self.lang = "vi" if (language or CONFIG.language) == "vi" else "en"
+        self.model_name = model or resolve_whisper_model(self.lang)
 
         # int8 keeps RAM/CPU low — ideal for a GPU-less i5 laptop / Raspberry Pi 4.
         self.model = WhisperModel(
@@ -39,10 +39,15 @@ class FasterWhisperSTT(BaseSTT):
     COMPRESSION_RATIO_MAX = 2.4  # gzip ratio — very repetitive text compresses hard
 
     def transcribe(self, audio: np.ndarray) -> str:
+        initial_prompt = (
+            "SpO2, nhịp tim, HRV, oxy máu, huyết áp, sóng não EEG, giấc ngủ."
+            if self.lang == "vi"
+            else "SpO2, heart rate, HRV, blood oxygen, sleep score, EEG."
+        )
         try:
             segments, info = self.model.transcribe(
                 audio.astype(np.float32),
-                initial_prompt="SpO2, heart rate, HRV, blood oxygen, sleep score, EEG.",
+                initial_prompt=initial_prompt,
                 language=self.lang,
                 beam_size=CONFIG.whisper_beam_size,
                 # Whisper's own VAD trims leading/trailing silence & noise the
@@ -80,11 +85,12 @@ class FasterWhisperSTT(BaseSTT):
 class GeminiSTT(BaseSTT):
     """Transcribe audio with the Gemini multimodal API (one key for STT + LLM)."""
 
-    def __init__(self) -> None:
+    def __init__(self, language: str | None = None) -> None:
         from google import genai
 
         if not CONFIG.gemini_api_key:
             raise RuntimeError("GEMINI_API_KEY is not set in .env.local")
+        self.lang = "vi" if (language or CONFIG.language) == "vi" else "en"
         self.client = genai.Client(api_key=CONFIG.gemini_api_key)
 
     def transcribe(self, audio: np.ndarray) -> str:
@@ -99,7 +105,7 @@ class GeminiSTT(BaseSTT):
             with open(tmp, "rb") as f:
                 audio_bytes = f.read()
             
-            lang = "tiếng Việt" if CONFIG.language == "vi" else "English"
+            lang = "tiếng Việt" if self.lang == "vi" else "English"
             prompt = (
                 f"Transcribe this audio to plain {lang} text only. "
                 "Return just the transcription with no extra words."
@@ -128,16 +134,19 @@ _WHISPER_CACHE: dict[str, "FasterWhisperSTT"] = {}
 
 
 def get_stt(language: str | None = None, model: str | None = None) -> BaseSTT | None:
+    from .config import resolve_whisper_model
+
     provider = CONFIG.stt_provider
-    lang = language or CONFIG.language
+    lang = "vi" if (language or CONFIG.language) == "vi" else "en"
     if provider == "faster_whisper":
-        key = f"{lang}:{model or CONFIG.whisper_model}"
+        resolved = model or resolve_whisper_model(lang)
+        key = f"{lang}:{resolved}"
         if key not in _WHISPER_CACHE:
             _WHISPER_CACHE.clear()
-            _WHISPER_CACHE[key] = FasterWhisperSTT(lang, model=model)
+            _WHISPER_CACHE[key] = FasterWhisperSTT(lang, model=resolved)
         return _WHISPER_CACHE[key]
     if provider == "gemini":
-        return GeminiSTT()
+        return GeminiSTT(lang)
     if provider == "gemini_live":
         return None
     raise ValueError(f"Invalid STT provider: {provider}")

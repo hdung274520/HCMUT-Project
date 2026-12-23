@@ -26,8 +26,8 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 # Copy application source code
 COPY . .
-# models/ is in .dockerignore, so fetch the Piper voice into the image
-RUN python3 download_models.py
+# models/ is in .dockerignore, so fetch both en and vi Piper voices into the image
+RUN python3 download_models.py --all
 
 
 # Expose HTTP/WebSocket port

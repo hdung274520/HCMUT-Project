@@ -18,6 +18,9 @@ class BaseTTS:
         raise NotImplementedError
 
 
+_PIPER_CACHE: dict[str, object] = {}
+
+
 class PiperTTS(BaseTTS):
     """Offline ONNX TTS — very fast on CPU, the project's edge default."""
 
@@ -29,9 +32,11 @@ class PiperTTS(BaseTTS):
         onnx = CONFIG.models_dir / "piper" / f"{voice}.onnx"
         if not onnx.exists():
             raise RuntimeError(
-                f"Missing Piper voice at {onnx}. Run: python download_models.py"
+                f"Missing Piper voice at {onnx}. Run: python download_models.py --all"
             )
-        self.voice = PiperVoice.load(str(onnx))
+        if voice not in _PIPER_CACHE:
+            _PIPER_CACHE[voice] = PiperVoice.load(str(onnx))
+        self.voice = _PIPER_CACHE[voice]
 
     def speak_to_file(self, text: str, out_path: Path) -> Path:
         import wave

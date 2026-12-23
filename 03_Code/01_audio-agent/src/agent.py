@@ -37,7 +37,8 @@ class VoiceAgent:
 
     def run_voice(self) -> None:
         """Main hands-free loop. Ctrl+C to quit."""
-        self._say("Hi, I'm listening.")
+        is_vi = CONFIG.language == "vi"
+        self._say("Xin chào, tôi đang lắng nghe." if is_vi else "Hi, I'm listening.")
         try:
             while True:
                 audio = record_until_silence()
@@ -47,8 +48,8 @@ class VoiceAgent:
                 if not user_text:
                     continue
                 print(f"🧑  You: {user_text}")
-                if user_text.lower().strip(" .!?") in {"goodbye", "exit", "quit"}:
-                    self._say("Goodbye!")
+                if user_text.lower().strip(" .!?") in {"tạm biệt", "thoát", "goodbye", "exit", "quit"}:
+                    self._say("Tạm biệt!" if is_vi else "Goodbye!")
                     break
                 self.handle_text(user_text)
         except KeyboardInterrupt:

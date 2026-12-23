@@ -9,6 +9,12 @@ SYSTEM_PROMPT_EN = (
     "at most 2-3 sentences since the reply will be read aloud. No markdown, emoji or lists."
 )
 
+SYSTEM_PROMPT_VI = (
+    "Bạn là trợ lý sức khỏe giao tiếp bằng giọng nói cho dự án giám sát tín hiệu sinh lý "
+    "(sóng não EEG, nhịp tim, SpO2, huyết áp). Trả lời ngắn gọn, tự nhiên bằng tiếng Việt, "
+    "tối đa 2-3 câu vì câu trả lời sẽ được đọc thành tiếng. Không dùng markdown, emoji hay gạch đầu dòng."
+)
+
 
 def _time_context() -> str:
     import datetime
@@ -19,17 +25,19 @@ def _time_context() -> str:
     return f"\nCurrent system time: {local_time_str} (Timezone: {formatted_tz}). Reference this time when user asks about recent vitals or timing."
 
 
-def _system_prompt() -> str:
-    return SYSTEM_PROMPT_EN + _time_context()
+def _system_prompt(language: str = "en") -> str:
+    base = SYSTEM_PROMPT_VI if (language or "en") == "vi" else SYSTEM_PROMPT_EN
+    return base + _time_context()
 
 
 def resolve_system_prompt(custom: str | None = None, language: str | None = None) -> str:
     """Custom prompt (e.g. a browser-built one carrying live vitals data) wins
-    if given; otherwise fall back to the generic English one. Both get the
-    current time appended. (`language` kept for call-site compatibility.)"""
+    if given; otherwise fall back to the Vietnamese or English base prompt.
+    Both get the current time appended.
+    """
     if custom:
         return custom + _time_context()
-    return _system_prompt()
+    return _system_prompt(language or CONFIG.language)
 
 
 class BaseLLM:

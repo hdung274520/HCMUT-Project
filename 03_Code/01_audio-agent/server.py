@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from src.config import CONFIG
+from src.config import CONFIG, resolve_whisper_model
 from src.llm import get_llm
 from src.stt import get_stt
 from src.tts import get_tts
@@ -49,7 +49,7 @@ app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_methods=
 def origin_ok(origin: str | None) -> bool:
     return origin in ALLOWED_ORIGINS
 
-SUPPORTED_LANGS = {"en"}
+SUPPORTED_LANGS = {"en", "vi"}
 
 # Per-turn response-time log — one CSV row per completed STT->LLM->TTS turn, so a
 # live mic test session can be pulled straight into a spreadsheet afterward.
@@ -271,6 +271,9 @@ def _startup() -> None:
 def _friendly_error(exc: Exception, language: str = "en") -> str:
     msg = str(exc)
     quota = "429" in msg or "RESOURCE_EXHAUSTED" in msg
+    if language == "vi":
+        return ("Xin lỗi, dịch vụ đang bị giới hạn lượt gọi, vui lòng thử lại sau."
+                if quota else "Xin lỗi, đã xảy ra lỗi. Vui lòng thử lại.")
     return ("Sorry, the service is rate-limited right now, please try again shortly."
             if quota else "Sorry, something went wrong. Please try again.")
 
@@ -306,6 +309,7 @@ def config() -> dict:
         "languages": sorted(SUPPORTED_LANGS),
         "stt": CONFIG.stt_provider,
         "stt_model": CONFIG.whisper_model if CONFIG.stt_provider == "faster_whisper" else None,
+        "stt_model_vi": CONFIG.whisper_model_vi if CONFIG.stt_provider == "faster_whisper" else None,
         "llm": CONFIG.llm_provider,
         "llm_model": CONFIG.ollama_model if CONFIG.llm_provider == "ollama" else CONFIG.gemini_model,
         "tts": CONFIG.tts_provider,
@@ -323,7 +327,7 @@ class Session:
         self.system_instruction = system_instruction
         self.language = language if language in SUPPORTED_LANGS else CONFIG.language
         self.stt_model_override = stt_model
-        self.stt_model_name = stt_model or CONFIG.whisper_model
+        self.stt_model_name = stt_model or resolve_whisper_model(self.language)
         self.task: asyncio.Task | None = None
 
     async def setup(self) -> None:
@@ -374,12 +378,8 @@ class Session:
         if "1.5" in live_model or "2.0-flash-exp" in live_model or "2.5-flash" == live_model:
             live_model = "gemini-2.5-flash-native-audio-latest"
             
-        # Determine preset voice name based on language
-        voice_name = "Zephyr" # 'Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'
-        if CONFIG.language == "vi":
-            voice_name = "Zephyr"
-        else:
-            voice_name = "Aoede" # Aoede / Zephyr
+        # Determine preset voice name based on session language
+        voice_name = "Zephyr" if self.language == "vi" else "Aoede"
             
         from src.llm import resolve_system_prompt
         system_instruction = resolve_system_prompt(self.system_instruction, self.language)

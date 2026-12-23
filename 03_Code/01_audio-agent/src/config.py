@@ -59,12 +59,23 @@ PROFILE_NAME, DETECTED_WHISPER_MODEL, DETECTED_OLLAMA_MODEL, DETECTED_BEAM_SIZE,
 
 
 def resolve_whisper_model(language: str = "en") -> str:
-    """English-only STT model: explicit WHISPER_MODEL override, else the
-    hardware-detected faster-whisper size ('medium' on PC, 'tiny' on Pi).
-    (The `language` arg is kept for call-site compatibility.)
+    """STT model: for Vietnamese pick WHISPER_MODEL_VI, else a multilingual
+    WHISPER_MODEL override, else the hardware-detected multilingual size
+    ('tiny' on Pi, 'small' on PC). Never return an `.en` model for Vietnamese.
     """
+    if (language or "en").strip().lower() == "vi":
+        vi_override = os.getenv("WHISPER_MODEL_VI", "").strip()
+        if vi_override:
+            return vi_override
+        en_override = os.getenv("WHISPER_MODEL", "").strip()
+        if en_override and not en_override.endswith(".en"):
+            return en_override
+        return DETECTED_WHISPER_MODEL_VI
     override = os.getenv("WHISPER_MODEL", "").strip()
     return override or DETECTED_WHISPER_MODEL
+
+
+DETECTED_WHISPER_MODEL_VI = "tiny" if PROFILE_NAME.startswith("Raspberry Pi") else "small"
 
 
 def _env_or(env_key: str, default: str) -> str:
@@ -96,8 +107,9 @@ class Config:
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "").strip()
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 
-    # faster-whisper (English STT)
-    whisper_model: str = resolve_whisper_model()
+    # faster-whisper (English default + multilingual Vietnamese model)
+    whisper_model: str = resolve_whisper_model("en")
+    whisper_model_vi: str = resolve_whisper_model("vi")
     whisper_beam_size: int = int(_env_or("WHISPER_BEAM_SIZE", str(DETECTED_BEAM_SIZE)))
     whisper_cpu_threads: int = int(_env_or("WHISPER_CPU_THREADS", str(DETECTED_CPU_THREADS)))
 
