@@ -1,18 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Health Dashboard — Health Assistant</title>
-  <meta name="description" content="Real-time health monitoring dashboard with EEG, vitals and an AI voice assistant.">
+  <title>Health Hub — Physiological Telemetry</title>
+  <meta name="description" content="Clinical physiological monitoring dashboard for EEG, ECG heart rate, SpO2, and AI voice assistant.">
 
-  <!-- Google Fonts (Plus Jakarta Sans) -->
+  <!-- Typography: Plus Jakarta Sans (UI) + JetBrains Mono (Tabular Vitals Data) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-
-  <!-- FontAwesome Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -20,227 +17,406 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
   <div class="app-container">
     <!-- 1. SIDEBAR -->
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
       <div class="brand">
-        <div class="brand-icon-wrap">
-          <i class="fa-solid fa-heartbeat brand-icon"></i>
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 7-4-14-3 7H2"/>
+          </svg>
         </div>
-        <div>
+        <div class="brand-text">
           <h2>Health Hub</h2>
-          <span class="brand-sub">Medical Dashboard</span>
+          <span class="brand-sub">Physiological Telemetry</span>
         </div>
       </div>
 
       <!-- Navigation -->
-      <nav class="sidebar-nav">
-        <h3><i class="fa-solid fa-compass"></i> Navigation</h3>
-        <button class="nav-btn active" data-panel="overview" id="nav-overview">
-          <i class="fa-solid fa-chart-line"></i> Overview
+      <nav class="sidebar-nav" aria-label="Dashboard sections">
+        <span class="section-label">Workspace</span>
+        <button class="nav-btn active" type="button" data-panel="overview" id="nav-overview">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+          <span>Overview</span>
         </button>
-        <button class="nav-btn" data-panel="sleep" id="nav-sleep">
-          <i class="fa-solid fa-moon"></i> Sleep & EEG
+        <button class="nav-btn" type="button" data-panel="sleep" id="nav-sleep">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+          <span>EEG &amp; Sleep</span>
         </button>
-        <button class="nav-btn" data-panel="vitals" id="nav-vitals">
-          <i class="fa-solid fa-heart-pulse"></i> Vitals
+        <button class="nav-btn" type="button" data-panel="vitals" id="nav-vitals">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+            <path d="M3.22 12H9.5l1.5-3 2 6 1.5-3h6.28"/>
+          </svg>
+          <span>Vitals</span>
         </button>
-        <button class="nav-btn" data-panel="alerts" id="nav-alerts">
-          <i class="fa-solid fa-bell"></i> Alerts
-          <span class="badge" id="alert-badge">2</span>
+        <button class="nav-btn" type="button" data-panel="alerts" id="nav-alerts">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+          </svg>
+          <span>Alerts</span>
+          <span class="nav-badge" id="alert-badge">0</span>
         </button>
       </nav>
 
-      <!-- User Profile Card -->
-      <div class="sidebar-section" id="profile-card">
-        <h3><i class="fa-solid fa-user-circle"></i> User Profile</h3>
-        <div class="profile-info">
-          <div class="profile-avatar">
-            <i class="fa-solid fa-user"></i>
+      <!-- Connected Sensors -->
+      <div class="sidebar-section">
+        <span class="section-label">Connected Sensors</span>
+        <div class="sensor-list" id="sensor-list">
+          <div class="sensor-row" id="sensor-muse2">
+            <span class="sensor-dot"></span>
+            <div class="sensor-info">
+              <span class="sensor-name">Muse 2</span>
+              <span class="sensor-desc">EEG 256 Hz · PPG</span>
+            </div>
+            <span class="sensor-state" id="sensor-muse2-state">Idle</span>
           </div>
-          <div class="profile-details">
-            <span class="profile-name" id="profile-name">—</span>
-            <span class="profile-meta" id="profile-meta">—</span>
+          <div class="sensor-row" id="sensor-h303">
+            <span class="sensor-dot"></span>
+            <div class="sensor-info">
+              <span class="sensor-name">Magene H303</span>
+              <span class="sensor-desc">ECG Heart Rate</span>
+            </div>
+            <span class="sensor-state" id="sensor-h303-state">Idle</span>
           </div>
-        </div>
-        <div class="engine-info" id="profile-stats">
-          <div class="info-row">
-            <span class="info-label">BMI:</span>
-            <span class="info-val" id="stat-bmi">—</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">BMR:</span>
-            <span class="info-val" id="stat-bmr">—</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">Max HR:</span>
-            <span class="info-val" id="stat-maxhr">—</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">BP Baseline:</span>
-            <span class="info-val" id="stat-bp">—</span>
+          <div class="sensor-row" id="sensor-yx110">
+            <span class="sensor-dot"></span>
+            <div class="sensor-info">
+              <span class="sensor-name">Yuwell YX110</span>
+              <span class="sensor-desc">Spot SpO₂ · Pulse</span>
+            </div>
+            <span class="sensor-state" id="sensor-yx110-state">Idle</span>
           </div>
         </div>
       </div>
 
-      <!-- Sync Status -->
-      <div class="sidebar-section" style="margin-top: auto;">
-        <div class="sync-status">
-          <div class="sync-dot active"></div>
-          <span id="sync-text">Data synced</span>
+      <!-- Subject Profile Card -->
+      <div class="sidebar-section" id="profile-card">
+        <span class="section-label">Subject Profile</span>
+        <div class="profile-card">
+          <div class="profile-header">
+            <div class="profile-avatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="8" r="4"/>
+                <path d="M5 20a7 7 0 0 1 14 0"/>
+              </svg>
+            </div>
+            <div class="profile-details">
+              <span class="profile-name" id="profile-name">—</span>
+              <span class="profile-meta" id="profile-meta">—</span>
+            </div>
+          </div>
+          <div class="profile-metrics" id="profile-stats">
+            <div class="metric-cell">
+              <span class="metric-label">BMI</span>
+              <span class="metric-val" id="stat-bmi">—</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">BMR</span>
+              <span class="metric-val" id="stat-bmr">—</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Max HR</span>
+              <span class="metric-val" id="stat-maxhr">—</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">BP Ref</span>
+              <span class="metric-val" id="stat-bp">—</span>
+            </div>
+          </div>
         </div>
-        <button class="sidebar-action-btn btn-reset" onclick="location.reload()">
-          <i class="fa-solid fa-arrows-rotate"></i> Refresh data
+      </div>
+
+      <!-- Sync Footer -->
+      <div class="sidebar-footer">
+        <div class="sync-status">
+          <span class="sync-dot" id="sync-dot"></span>
+          <span id="sync-text">Connecting...</span>
+        </div>
+        <button class="btn-secondary" type="button" id="refresh-btn">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+            <path d="M16 16h5v5"/>
+          </svg>
+          <span>Refresh</span>
         </button>
       </div>
     </aside>
 
     <!-- 2. MAIN AREA -->
     <main class="main-platform">
-      <!-- Top header bar -->
+      <!-- Header -->
       <header class="platform-header">
         <div class="header-left">
-          <button class="menu-toggle" id="menu-toggle" title="Toggle sidebar">
-            <i class="fa-solid fa-bars"></i>
+          <button class="icon-btn menu-toggle" type="button" id="menu-toggle" aria-label="Toggle navigation sidebar">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <line x1="4" y1="6" x2="20" y2="6"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="18" x2="20" y2="18"/>
+            </svg>
           </button>
           <div class="header-title">
-            <h1>Health Assistant</h1>
+            <h1 id="panel-heading">Overview</h1>
             <span class="header-date" id="header-date"></span>
           </div>
         </div>
         <div class="header-right">
-          <div class="agent-status-container">
-            <span class="agent-dot" id="agent-status-dot"></span>
-            <span class="agent-status-text" id="agent-status-text">DASHBOARD</span>
+          <div class="status-pill neutral" id="data-status-pill">
+            <span class="status-dot" id="agent-status-dot"></span>
+            <span id="agent-status-text">LOADING</span>
           </div>
-          <button class="header-icon-btn" id="toggle-chat" title="Open voice assistant">
-            <i class="fa-solid fa-microphone-lines"></i>
+          <button class="icon-btn" type="button" id="theme-toggle" aria-label="Switch color theme" title="Toggle light/dark theme">
+            <svg id="theme-icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+            </svg>
+            <svg id="theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+          </button>
+          <button class="btn-voice" type="button" id="toggle-chat" title="Open voice assistant">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="22"/>
+            </svg>
+            <span class="btn-voice-label">Voice Assistant</span>
           </button>
         </div>
       </header>
 
-      <!-- Content + Chat -->
+      <!-- Content + Drawer -->
       <div class="content-wrapper">
-        <!-- Dashboard Panels -->
         <div class="dashboard-content" id="dashboard-content">
 
           <!-- OVERVIEW PANEL -->
-          <section class="panel active" id="panel-overview">
-            <!-- Quick Stats Row -->
-            <div class="stats-row" id="stats-row">
-              <div class="stat-card" id="stat-card-hr">
-                <div class="stat-icon heart">
-                  <i class="fa-solid fa-heart-pulse"></i>
+          <section class="panel active" id="panel-overview" aria-label="Overview">
+            <!-- 4 KPI Cards -->
+            <div class="kpi-grid">
+              <article class="kpi-card" id="stat-card-hr">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon rose" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                      </svg>
+                    </span>
+                    Heart Rate
+                  </span>
+                  <span class="status-pill neutral" id="ov-hr-status">—</span>
                 </div>
-                <div class="stat-body">
-                  <span class="stat-label">Heart Rate</span>
-                  <span class="stat-value" id="ov-hr">—</span>
-                  <span class="stat-unit">bpm</span>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="ov-hr">—</span>
+                  <span class="kpi-unit">bpm</span>
                 </div>
-                <div class="stat-trend up" id="ov-hr-trend">
-                  <i class="fa-solid fa-arrow-trend-up"></i>
+                <div class="kpi-meta" id="ov-hr-meta">Waiting for data</div>
+              </article>
+
+              <article class="kpi-card" id="stat-card-spo2">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon sky" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                      </svg>
+                    </span>
+                    Blood Oxygen
+                  </span>
+                  <span class="status-pill neutral" id="ov-spo2-status">—</span>
                 </div>
-              </div>
-              <div class="stat-card" id="stat-card-bp">
-                <div class="stat-icon bp">
-                  <i class="fa-solid fa-gauge-high"></i>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="ov-spo2">—</span>
+                  <span class="kpi-unit">%</span>
                 </div>
-                <div class="stat-body">
-                  <span class="stat-label">Blood Pressure</span>
-                  <span class="stat-value" id="ov-bp">—</span>
-                  <span class="stat-unit">mmHg</span>
+                <div class="kpi-meta" id="ov-spo2-meta">Waiting for data</div>
+              </article>
+
+              <article class="kpi-card" id="stat-card-sleep">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon teal" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-5.04Z"/>
+                        <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-5.04Z"/>
+                      </svg>
+                    </span>
+                    <span id="ov-third-label">Sleep Score</span>
+                  </span>
+                  <span class="status-pill neutral" id="ov-third-status">—</span>
                 </div>
-                <div class="stat-trend stable">
-                  <i class="fa-solid fa-minus"></i>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="ov-sleep">—</span>
+                  <span class="kpi-unit" id="ov-third-unit">pts</span>
                 </div>
-              </div>
-              <div class="stat-card" id="stat-card-spo2">
-                <div class="stat-icon spo2">
-                  <i class="fa-solid fa-lungs"></i>
+                <div class="kpi-meta" id="ov-third-meta">Waiting for data</div>
+              </article>
+
+              <article class="kpi-card" id="stat-card-bp">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon indigo" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m12 14 4-4"/>
+                        <path d="M3.34 19a10 10 0 1 1 17.32 0"/>
+                      </svg>
+                    </span>
+                    Blood Pressure
+                  </span>
+                  <span class="status-pill neutral" id="ov-bp-status">—</span>
                 </div>
-                <div class="stat-body">
-                  <span class="stat-label">SpO₂</span>
-                  <span class="stat-value" id="ov-spo2">—</span>
-                  <span class="stat-unit">%</span>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="ov-bp">—</span>
+                  <span class="kpi-unit">mmHg</span>
                 </div>
-                <div class="stat-trend stable">
-                  <i class="fa-solid fa-minus"></i>
-                </div>
-              </div>
-              <div class="stat-card" id="stat-card-sleep">
-                <div class="stat-icon sleep">
-                  <i class="fa-solid fa-moon"></i>
-                </div>
-                <div class="stat-body">
-                  <span class="stat-label">Sleep</span>
-                  <span class="stat-value" id="ov-sleep">—</span>
-                  <span class="stat-unit">points</span>
-                </div>
-                <div class="stat-trend up">
-                  <i class="fa-solid fa-arrow-trend-up"></i>
-                </div>
-              </div>
+                <div class="kpi-meta" id="ov-bp-meta">Waiting for data</div>
+              </article>
             </div>
 
-            <!-- Charts Row -->
-            <div class="charts-row">
-              <div class="chart-card wide">
-                <div class="chart-header">
-                  <h3><i class="fa-solid fa-heart-pulse"></i> Heart Rate Today</h3>
-                  <span class="chart-badge">Realtime</span>
+            <!-- Main Row: HR Trajectory + Latest Session Snapshot -->
+            <div class="grid-8-4">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 id="hr-chart-title">Heart Rate Trajectory</h3>
+                    <span class="card-sub" id="hr-chart-sub">Normal resting guide: 60–100 bpm</span>
+                  </div>
+                  <span class="tag" id="hr-chart-badge">Recorded</span>
                 </div>
-                <div class="chart-container">
+                <div class="chart-box">
                   <canvas id="chart-hr-daily"></canvas>
                 </div>
               </div>
-              <div class="chart-card">
-                <div class="chart-header">
-                  <h3><i class="fa-solid fa-person-running"></i> Activity</h3>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 id="snapshot-title">Latest Session</h3>
+                    <span class="card-sub" id="snapshot-sub">Sensor &amp; archive summary</span>
+                  </div>
+                  <span class="tag" id="snapshot-badge">—</span>
                 </div>
-                <div class="chart-container">
-                  <canvas id="chart-activity"></canvas>
+                <div class="snapshot-body" id="session-snapshot"></div>
+                <div class="activity-wrap" id="activity-wrap" hidden>
+                  <div class="chart-box sm">
+                    <canvas id="chart-activity"></canvas>
+                  </div>
+                  <div class="activity-stats" id="activity-stats"></div>
                 </div>
-                <div class="activity-stats" id="activity-stats"></div>
               </div>
             </div>
 
-            <!-- AI Insights -->
-            <div class="insights-card">
-              <div class="chart-header">
-                <h3><i class="fa-solid fa-brain"></i> AI Insights — Sleep Analysis</h3>
-                <span class="chart-badge ai">AI Generated</span>
+            <!-- Bottom Row: Recent Sessions Table + Clinical Insights -->
+            <div class="grid-7-5">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3>Recent Sessions</h3>
+                    <span class="card-sub">Click a session row to inspect EEG bands</span>
+                  </div>
+                  <span class="tag mono" id="sessions-count-badge">0</span>
+                </div>
+                <div class="table-wrap">
+                  <table class="clinical-table" aria-label="Recent physiological sessions">
+                    <thead>
+                      <tr>
+                        <th>Start Time</th>
+                        <th>Type</th>
+                        <th>Sensors</th>
+                        <th class="num">Duration</th>
+                        <th class="num">Avg HR</th>
+                        <th>Archive</th>
+                      </tr>
+                    </thead>
+                    <tbody id="recent-sessions-body">
+                      <tr><td colspan="6" class="empty-cell">Loading sessions...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
-              <ul class="insight-list" id="insight-list"></ul>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 id="insights-title">Clinical Insights</h3>
+                    <span class="card-sub" id="insights-sub">Derived strictly from loaded metrics</span>
+                  </div>
+                  <span class="tag accent" id="insights-badge">Summary</span>
+                </div>
+                <ul class="insight-list" id="insight-list"></ul>
+              </div>
             </div>
           </section>
 
-          <!-- SLEEP & EEG PANEL -->
-          <section class="panel" id="panel-sleep">
-            <div class="charts-row">
-              <div class="chart-card wide">
-                <div class="chart-header">
-                  <h3><i class="fa-solid fa-brain"></i> Overnight EEG Brainwaves</h3>
-                  <span class="chart-badge">Alpha · Beta · Theta · Delta</span>
+          <!-- EEG & SLEEP PANEL -->
+          <section class="panel" id="panel-sleep" aria-label="EEG and Sleep">
+            <div class="picker-bar" id="eeg-session-picker" hidden>
+              <span class="picker-label">Session:</span>
+              <div class="picker-chips" id="eeg-session-chips"></div>
+            </div>
+
+            <div class="grid-8-4">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 id="eeg-chart-title">EEG Brainwave Spectrum</h3>
+                    <span class="card-sub" id="eeg-chart-sub">Relative power across 4 channels (TP9, AF7, AF8, TP10)</span>
+                  </div>
+                  <span class="tag" id="eeg-chart-badge">Delta · Theta · Alpha · Beta</span>
                 </div>
-                <div class="chart-container tall">
+                <div class="chart-box tall">
                   <canvas id="chart-eeg"></canvas>
                 </div>
               </div>
-              <div class="chart-card">
-                <div class="chart-header">
-                  <h3><i class="fa-solid fa-moon"></i> Sleep Stage Distribution</h3>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 id="dist-chart-title">Band Composition</h3>
+                    <span class="card-sub" id="dist-chart-sub">Relative spectral share</span>
+                  </div>
                 </div>
-                <div class="chart-container">
+                <div class="chart-box">
                   <canvas id="chart-sleep-dist"></canvas>
                 </div>
+                <div class="ratio-grid" id="eeg-ratios" hidden></div>
               </div>
             </div>
 
-            <!-- Sleep Hypnogram -->
-            <div class="chart-card full-width">
-              <div class="chart-header">
-                <h3><i class="fa-solid fa-timeline"></i> Sleep Timeline</h3>
-                <span class="chart-badge">Hypnogram</span>
+            <!-- Scope Notice shown in live mode when no sleep staging exists -->
+            <div class="notice-card" id="sleep-scope-notice" hidden>
+              <div class="notice-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="12" y1="16" x2="12" y2="12"/>
+                  <line x1="12" y1="8" x2="12.01" y2="8"/>
+                </svg>
+              </div>
+              <div class="notice-body">
+                <strong>Sleep staging is not collected on active sessions</strong>
+                <p>Live sessions record short active states (meditation, focus, stress, workout). Hypnogram and overnight stage distribution are only displayed when a session includes <code>state_blocks</code> (Demo mode) or PSG-labeled sleep data.</p>
+              </div>
+            </div>
+
+            <!-- Hypnogram (Demo / Sleep sessions) -->
+            <div class="card" id="hypnogram-card">
+              <div class="card-header">
+                <div>
+                  <h3>Sleep Timeline</h3>
+                  <span class="card-sub">Stage transitions over session duration</span>
+                </div>
+                <span class="tag">Hypnogram</span>
               </div>
               <div class="hypnogram-wrapper" id="hypnogram-wrapper">
                 <div class="hypnogram-y-labels">
@@ -254,146 +430,220 @@
               <div class="hypnogram-summary" id="hypnogram-summary"></div>
             </div>
 
-            <!-- Sleep Vitals -->
-            <div class="chart-card full-width">
-              <div class="chart-header">
-                <h3><i class="fa-solid fa-heart-pulse"></i> Sleep Vitals</h3>
+            <!-- Sleep Vitals (Demo / Sleep sessions) -->
+            <div class="card" id="sleep-vitals-card">
+              <div class="card-header">
+                <div>
+                  <h3>Overnight Heart Rate &amp; HRV</h3>
+                  <span class="card-sub">Dual-axis trend during sleep session</span>
+                </div>
               </div>
-              <div class="chart-container tall">
+              <div class="chart-box tall">
                 <canvas id="chart-sleep-vitals"></canvas>
               </div>
             </div>
           </section>
 
           <!-- VITALS PANEL -->
-          <section class="panel" id="panel-vitals">
-            <div class="stats-row">
-              <div class="stat-card large" id="vital-card-rhr">
-                <div class="stat-icon heart">
-                  <i class="fa-solid fa-heart"></i>
+          <section class="panel" id="panel-vitals" aria-label="Vitals">
+            <div class="kpi-grid">
+              <article class="kpi-card" id="vital-card-rhr">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon rose" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                      </svg>
+                    </span>
+                    Resting / Lowest HR
+                  </span>
                 </div>
-                <div class="stat-body">
-                  <span class="stat-label">Resting Heart Rate</span>
-                  <span class="stat-value" id="vt-rhr">—</span>
-                  <span class="stat-unit">bpm</span>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="vt-rhr">—</span>
+                  <span class="kpi-unit">bpm</span>
                 </div>
-              </div>
-              <div class="stat-card large" id="vital-card-hrv">
-                <div class="stat-icon spo2">
-                  <i class="fa-solid fa-wave-square"></i>
+                <div class="kpi-meta" id="vt-rhr-meta">Daily summary</div>
+              </article>
+
+              <article class="kpi-card" id="vital-card-hrv">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon sky" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                      </svg>
+                    </span>
+                    Average HRV
+                  </span>
+                  <span class="status-pill neutral">Paused</span>
                 </div>
-                <div class="stat-body">
-                  <span class="stat-label">Average HRV</span>
-                  <span class="stat-value" id="vt-hrv">—</span>
-                  <span class="stat-unit">ms</span>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="vt-hrv">—</span>
+                  <span class="kpi-unit">ms</span>
                 </div>
-              </div>
-              <div class="stat-card large" id="vital-card-active">
-                <div class="stat-icon bp">
-                  <i class="fa-solid fa-person-running"></i>
+                <div class="kpi-meta">Hidden: H303 sends repeated RR at 2 Hz</div>
+              </article>
+
+              <article class="kpi-card" id="vital-card-spo2">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon teal" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                      </svg>
+                    </span>
+                    Latest / Avg SpO₂
+                  </span>
                 </div>
-                <div class="stat-body">
-                  <span class="stat-label">Active Minutes</span>
-                  <span class="stat-value" id="vt-active">—</span>
-                  <span class="stat-unit">min</span>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="vt-spo2">—</span>
+                  <span class="kpi-unit">%</span>
                 </div>
-              </div>
-              <div class="stat-card large" id="vital-card-cal">
-                <div class="stat-icon sleep">
-                  <i class="fa-solid fa-fire-flame-curved"></i>
+                <div class="kpi-meta" id="vt-spo2-meta">Yuwell YX110</div>
+              </article>
+
+              <article class="kpi-card" id="vital-card-active">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon indigo" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>
+                      </svg>
+                    </span>
+                    Activity Load
+                  </span>
                 </div>
-                <div class="stat-body">
-                  <span class="stat-label">Calories Burned</span>
-                  <span class="stat-value" id="vt-cal">—</span>
-                  <span class="stat-unit">kcal</span>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="vt-active">—</span>
+                  <span class="kpi-unit">min</span>
                 </div>
-              </div>
+                <div class="kpi-meta"><span class="mono" id="vt-cal">—</span> kcal burned</div>
+              </article>
             </div>
 
-            <!-- HR Zones -->
-            <div class="chart-card full-width">
-              <div class="chart-header">
-                <h3><i class="fa-solid fa-bullseye"></i> Target Heart Rate Zones</h3>
+            <!-- SpO2 Chart -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>SpO₂ Readings (Yuwell YX110)</h3>
+                  <span class="card-sub">Aggregated to 1 reading per minute · dashed clinical threshold at 95%</span>
+                </div>
+                <span class="tag" id="spo2-chart-badge">Spot checks</span>
               </div>
-              <div class="hr-zones" id="hr-zones"></div>
-            </div>
-
-            <!-- SpO2 chart -->
-            <div class="chart-card full-width">
-              <div class="chart-header">
-                <h3><i class="fa-solid fa-lungs"></i> SpO₂ Today (YX110)</h3>
-              </div>
-              <div class="chart-container">
+              <div class="chart-box">
                 <canvas id="chart-spo2"></canvas>
               </div>
             </div>
 
-            <!-- Workout Sessions -->
-            <div class="chart-card full-width">
-              <div class="chart-header">
-                <h3><i class="fa-solid fa-dumbbell"></i> Today's Workouts</h3>
+            <!-- HR Zones -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Target Heart Rate Zones</h3>
+                  <span class="card-sub" id="hr-zones-sub">Proportional scale based on profile Max HR</span>
+                </div>
+              </div>
+              <div class="hr-zones" id="hr-zones"></div>
+            </div>
+
+            <!-- Workouts -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Today's Workouts</h3>
+                  <span class="card-sub">Detected active workout sessions</span>
+                </div>
               </div>
               <div class="workout-list" id="workout-list"></div>
             </div>
           </section>
 
           <!-- ALERTS PANEL -->
-          <section class="panel" id="panel-alerts">
-            <div class="alerts-container" id="alerts-container"></div>
-            <!-- Health Logs -->
-            <div class="chart-card full-width">
-              <div class="chart-header">
-                <h3><i class="fa-solid fa-clipboard-list"></i> Voice Health Logs</h3>
+          <section class="panel" id="panel-alerts" aria-label="Alerts">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Clinical Alerts &amp; Threshold Monitor</h3>
+                  <span class="card-sub" id="alerts-source-note">Evaluating live readings against clinical bounds (HR 50–100 bpm, SpO₂ ≥ 95%)</span>
+                </div>
+                <span class="tag mono" id="alerts-count-badge">0</span>
+              </div>
+              <div class="alerts-container" id="alerts-container"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Voice Health Logs</h3>
+                  <span class="card-sub" id="logs-source-note">Structured notes captured from conversations</span>
+                </div>
               </div>
               <div class="health-logs" id="health-logs"></div>
             </div>
           </section>
         </div>
 
-        <!-- CHAT PANEL (Audio Agent Style) -->
-        <div class="chat-panel" id="chat-panel">
+        <!-- VOICE ASSISTANT DRAWER -->
+        <aside class="chat-panel" id="chat-panel" aria-label="Voice Assistant">
           <div class="chat-panel-header">
             <div class="chat-panel-title">
-              <i class="fa-solid fa-microphone-lines" style="color: var(--primary)"></i>
+              <span class="kpi-icon sky" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+              </span>
               <span>Voice Agent</span>
               <span class="chat-connection-badge disconnected" id="chat-connection-badge">
                 <span class="badge-dot"></span>
                 <span id="chat-connection-text">Offline</span>
               </span>
             </div>
-            <div style="display:flex;gap:6px;align-items:center">
-              <button class="chat-reset-btn" id="chat-reset" title="Clear conversation">
-                <i class="fa-solid fa-arrows-rotate"></i>
+            <div class="chat-header-actions">
+              <button class="icon-btn sm" type="button" id="chat-reset" title="Clear conversation" aria-label="Clear conversation">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                  <path d="M3 3v5h5"/>
+                </svg>
               </button>
-              <button class="chat-close-btn" id="chat-close" title="Close">
-                <i class="fa-solid fa-xmark"></i>
+              <button class="icon-btn sm" type="button" id="chat-close" title="Close panel" aria-label="Close voice assistant panel">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"/>
+                  <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
               </button>
             </div>
           </div>
 
-          <!-- Chat area -->
           <div class="chat-area" id="chat">
             <div class="meta-info">
-              <i class="fa-solid fa-circle-info" style="margin-right: 6px;"></i>
-              Tap the microphone orb to start a real-time conversation.
+              <p>Tap the microphone orb to ask about your latest readings.</p>
+              <div class="hint-chips">
+                <span class="hint-chip">"What is my heart rate?"</span>
+                <span class="hint-chip">"What is my SpO2?"</span>
+                <span class="hint-chip">"What is my blood pressure?"</span>
+              </div>
             </div>
-            <!-- Pre-loaded conversation from data -->
           </div>
 
-          <!-- Footer orb section (Audio Agent style) -->
           <footer class="chat-footer">
             <div class="live-transcript" id="live-transcript" style="display: none;"></div>
-            <button class="mic-orb" id="orb" title="Click to talk">
-              <i class="fa-solid fa-microphone"></i>
+            <button class="mic-orb" type="button" id="orb" title="Click to talk" aria-label="Start or stop voice conversation">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <line x1="12" y1="19" x2="12" y2="22"/>
+              </svg>
             </button>
             <div class="footer-status-text" id="statusText">Tap to start</div>
           </footer>
-        </div>
+        </aside>
       </div>
     </main>
   </div>
 
   <script src="config.js"></script>
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

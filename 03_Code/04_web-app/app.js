@@ -1,7 +1,7 @@
-/* ============================================
-   Health Dashboard — app.js
-   Main application logic, data loading, charts
-   ============================================ */
+/* ==========================================================================
+   Health Hub — app.js
+   Clinical Telemetry Dashboard + Voice Agent (AWS live & Demo modes)
+   ========================================================================== */
 
 // ========== DOM References ==========
 const navBtns = document.querySelectorAll('.nav-btn');
@@ -13,157 +13,1408 @@ const chatArea = document.getElementById('chat');
 const orb = document.getElementById('orb');
 const statusText = document.getElementById('statusText');
 const headerDate = document.getElementById('header-date');
+const panelHeading = document.getElementById('panel-heading');
 const menuToggle = document.getElementById('menu-toggle');
 const sidebar = document.getElementById('sidebar');
+const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+const themeToggle = document.getElementById('theme-toggle');
+const refreshBtn = document.getElementById('refresh-btn');
 
 // ========== State ==========
 let profileData = null;
 let vitalsData = null;
 let sessionData = null;
-let alertsData = null; let latestData = null;
-let chartsInitialized = false;
+let sessionsList = [];
+let selectedSession = null;
+let recentMeasurements = [];
+let alertsData = null;
+let latestData = null;
+let activePanel = 'overview';
+const charts = {};
 
-// ========== UI strings ==========
-// Dynamically-inserted UI text (static text lives directly in index.html).
+const PANEL_TITLES = {
+  overview: 'Overview',
+  sleep: 'EEG & Sleep',
+  vitals: 'Vitals',
+  alerts: 'Alerts',
+};
+
+const DEVICE_LABELS = {
+  magene_h303: 'Magene H303',
+  muse2: 'Muse 2',
+  muse2_ppg: 'Muse 2 PPG',
+  yuwell_yx110: 'Yuwell YX110',
+  simulator: 'Simulator',
+};
+
+const BAND_COLORS = {
+  delta: '#4f46e5',
+  theta: '#0284c7',
+  alpha: '#0d9488',
+  beta: '#d97706',
+};
+
 const STR = {
   'status.idle': 'Tap to start',
-  'status.listening': '🟢 Listening... go ahead',
-  'status.thinking': '🤔 Processing your answer...',
-  'status.speaking': '🔊 Assistant is replying...',
-  'status.connectFail': 'Cannot connect to Audio Agent (port 8000)',
-  'status.connError': 'Audio Agent connection error',
+  'status.listening': 'Listening... go ahead',
+  'status.thinking': 'Processing your question...',
+  'status.speaking': 'Assistant is replying...',
+  'status.connectFail': 'Cannot connect to Voice Agent',
+  'status.connError': 'Voice Agent connection error',
   'status.micError': 'Microphone access error: ',
-  'status.audioFail': "Couldn't play audio (browser autoplay blocked?): ",
+  'status.audioFail': "Couldn't play audio: ",
   'transcript.hint': 'Listening... say something',
   'transcript.you': 'You:',
-  'gender.male': 'Male',
-  'gender.female': 'Female',
-  'gender.other': 'Other',
-  'act.activeMin': 'Active min',
-  'act.cal': 'Calories',
-  'hyp.awake': 'Awake',
-  'hyp.light': 'Light',
-  'hyp.deep': 'Deep',
-  'zone.warmUp': 'Warm-up',
-  'zone.fatBurn': 'Fat burn',
-  'unit.min': 'min',
   'chat.cleared': 'Conversation cleared. Tap the orb to talk again.',
 };
 
 function t(key) { return STR[key] ?? key; }
 
+function esc(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatDevice(id) {
+  if (!id) return 'Unknown sensor';
+  return DEVICE_LABELS[id] || id.replace(/_/g, ' ');
+}
+
+function formatVNTime(ts, withDate = true) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return '—';
+  const opts = withDate
+    ? { timeZone: 'Asia/Ho_Chi_Minh', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }
+    : { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false };
+  return d.toLocaleString('en-GB', opts);
+}
+
+function formatDuration(sec) {
+  const s = Number(sec);
+  if (!Number.isFinite(s) || s <= 0) return '—';
+  if (s >= 3600) {
+    const h = Math.floor(s / 3600);
+    const m = Math.round((s % 3600) / 60);
+    return `${h}h ${m}m`;
+  }
+  const m = Math.floor(s / 60);
+  const r = Math.round(s % 60);
+  return m > 0 ? `${m}m ${String(r).padStart(2, '0')}s` : `${r}s`;
+}
+
+function capitalize(str) {
+  return str ? str.charAt(0).toUpperCase() + str.slice(1) : '—';
+}
+
+function setPill(el, cls, label) {
+  if (!el) return;
+  el.className = `status-pill ${cls}`;
+  el.textContent = label;
+}
+
+function hrStatus(bpm) {
+  if (!Number.isFinite(bpm) || bpm <= 0) return { cls: 'neutral', label: 'No data' };
+  if (bpm < 50) return { cls: 'warning', label: 'Low' };
+  if (bpm > 100) return { cls: 'warning', label: 'Elevated' };
+  return { cls: 'normal', label: 'Normal' };
+}
+
+function spo2Status(pct) {
+  if (!Number.isFinite(pct) || pct <= 0) return { cls: 'neutral', label: 'No data' };
+  if (pct < 90) return { cls: 'critical', label: 'Critical' };
+  if (pct < 95) return { cls: 'warning', label: 'Mild Low' };
+  return { cls: 'normal', label: 'Normal' };
+}
+
+function hasEegData(session) {
+  const eeg = session?.summary_insights?.average_eeg;
+  if (!eeg) return false;
+  return (eeg.alpha || 0) + (eeg.beta || 0) + (eeg.theta || 0) + (eeg.delta || 0) > 0;
+}
+
+function aggregateSpo2PerMinute(items) {
+  const map = new Map();
+  [...items]
+    .filter(m => m && m.timestamp && Number.isFinite(Number(m.spo2_pct)))
+    .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+    .forEach(m => map.set(m.timestamp.slice(0, 16), m));
+  return [...map.values()];
+}
+
+// ========== Theme Management ==========
+function applyTheme(theme) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  const moon = document.getElementById('theme-icon-moon');
+  const sun = document.getElementById('theme-icon-sun');
+  if (moon && sun) {
+    moon.hidden = next === 'dark';
+    sun.hidden = next === 'light';
+  }
+  themeToggle?.setAttribute('aria-label', next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+  try { localStorage.setItem('health_dashboard_theme', next); } catch (_) { /* ignore */ }
+}
+
+function getChartTheme() {
+  const s = getComputedStyle(document.documentElement);
+  return {
+    text: s.getPropertyValue('--text-muted').trim() || '#64748b',
+    textStrong: s.getPropertyValue('--text-primary').trim() || '#0f172a',
+    grid: s.getPropertyValue('--border').trim() || '#e2e8f0',
+    tooltipBg: s.getPropertyValue('--bg-elevated').trim() || '#ffffff',
+    tooltipBorder: s.getPropertyValue('--border-strong').trim() || '#cbd5e1',
+    rose: s.getPropertyValue('--rose').trim() || '#e11d48',
+    sky: s.getPropertyValue('--sky').trim() || '#0284c7',
+    teal: s.getPropertyValue('--teal').trim() || '#0d9488',
+    amber: s.getPropertyValue('--amber').trim() || '#d97706',
+    indigo: s.getPropertyValue('--indigo').trim() || '#4f46e5',
+    dark: document.documentElement.dataset.theme === 'dark',
+  };
+}
+
+function destroyChart(key) {
+  if (charts[key]) {
+    charts[key].destroy();
+    delete charts[key];
+  }
+}
+
+function baseTooltip() {
+  const ct = getChartTheme();
+  return {
+    backgroundColor: ct.tooltipBg,
+    titleColor: ct.textStrong,
+    bodyColor: ct.text,
+    borderColor: ct.tooltipBorder,
+    borderWidth: 1,
+    padding: 10,
+    cornerRadius: 8,
+    titleFont: { family: "'Plus Jakarta Sans', sans-serif", weight: '600', size: 12 },
+    bodyFont: { family: "'JetBrains Mono', monospace", size: 11.5 },
+  };
+}
+
 // ========== Init ==========
+applyTheme((() => {
+  try { return localStorage.getItem('health_dashboard_theme') || 'light'; }
+  catch (_) { return 'light'; }
+})());
+
 document.addEventListener('DOMContentLoaded', async () => {
   setHeaderDate();
-  await loadAllData();
   setupNavigation();
   setupChat();
   setupSidebar();
-  renderOverview();
+  themeToggle?.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    rerenderCurrentView();
+  });
+  refreshBtn?.addEventListener('click', () => location.reload());
+
+  await loadAllData();
   renderProfile();
-  animateNumbers();
+  updateConnectedSensors();
+  renderOverview();
+  updateAlertBadge();
 });
 
-// ========== Date ==========
 function setHeaderDate() {
   const now = new Date();
-  const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-  headerDate.textContent = now.toLocaleDateString('en-US', options);
+  headerDate.textContent = now.toLocaleDateString('en-US', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+  });
 }
 
 // ========== Data Loading ==========
-// GET from the public AWS read API (POSTs still need the Pi's key); a non-2xx status becomes an error.
 const api = path => fetch(`${API_URL}${path}`)
   .then(r => { if (!r.ok) throw new Error(`GET ${path} ${r.status}`); return r.json(); });
-// No API_URL in config.js: show sample data.
 const DEMO = typeof API_URL === 'undefined';
 
+function emptySession() {
+  return {
+    metadata: { session_id: '—', session_type: '—', duration_seconds: 0, devices: [] },
+    summary_insights: { overall_score: 0, average_vitals: {}, average_eeg: {}, alerts: [], ai_summary_bullets: [] },
+    cognitive_states: { state_blocks: [], state_distribution: {} },
+    eeg_series: [],
+    vitals_series: [],
+  };
+}
+
 async function loadAllData() {
+  const statusPill = document.getElementById('data-status-pill');
+  const statusLabel = document.getElementById('agent-status-text');
+  const syncDot = document.getElementById('sync-dot');
+  const syncText = document.getElementById('sync-text');
+
   try {
-    const [profile, vitals, session, alerts, latest] = await Promise.all([
+    const [profile, vitals, sessionsResp, measurementsResp, alerts, latest] = await Promise.all([
       fetch('data/user_profile.json').then(r => r.json()),
-      DEMO ? fetch('data/daily_vitals.json').then(r => r.json()) : api('/vitals/daily'),
-      DEMO ? fetch('data/active_session.json').then(r => r.json()) : api('/sessions?limit=1').then(items => items[0]),
+      DEMO ? fetch('data/daily_vitals.json').then(r => r.json()) : api('/vitals/daily').catch(() => null),
+      DEMO ? fetch('data/active_session.json').then(r => r.json()).then(s => [s]) : api('/sessions?limit=10').catch(() => []),
+      DEMO ? Promise.resolve([]) : api('/measurements?limit=60').catch(() => []),
       fetch('data/assistant_alerts.json').then(r => r.json()),
-      DEMO ? null : api('/vitals/latest')
+      DEMO ? Promise.resolve(null) : api('/vitals/latest').catch(() => null),
     ]);
+
     profileData = profile;
-    // Real days only hold what was measured (no BP, sleep or workouts yet); renderers expect these shapes.
+    const rawVitals = vitals || {};
     vitalsData = {
-      heart_rate_log: [], blood_oxygen_log: [], workout_sessions: [],
+      heart_rate_log: [],
+      blood_oxygen_log: [],
+      workout_sessions: [],
       activities: { active_minutes: 0, calories_burned_kcal: 0 },
-      ...vitals,
-      daily_summary: { average_blood_pressure: {}, sleep_summary: {}, ...vitals.daily_summary }
+      metadata: { date: '' },
+      ...rawVitals,
+      daily_summary: { average_blood_pressure: {}, sleep_summary: {}, ...rawVitals.daily_summary },
     };
-    // Real sessions carry summaries only (no time series or alerts yet); renderers expect arrays.
-    sessionData = {
-      eeg_series: [], vitals_series: [], ...session,
-      summary_insights: { alerts: [], ai_summary_bullets: [], ...session.summary_insights }
-    };
+
+    sessionsList = (Array.isArray(sessionsResp) ? sessionsResp : []).map(s => ({
+      eeg_series: [],
+      vitals_series: [],
+      ...s,
+      metadata: { devices: [], ...s?.metadata },
+      summary_insights: { alerts: [], ai_summary_bullets: [], average_vitals: {}, average_eeg: {}, ...s?.summary_insights },
+      cognitive_states: { state_blocks: [], state_distribution: {}, ...s?.cognitive_states },
+    }));
+
+    sessionData = sessionsList[0] || emptySession();
+    selectedSession = sessionsList.find(hasEegData) || sessionData;
+    recentMeasurements = Array.isArray(measurementsResp) ? measurementsResp : [];
     alertsData = alerts;
     latestData = latest;
-    document.getElementById('agent-status-dot').style.background = DEMO ? 'var(--warning)' : 'var(--success)';
-    document.getElementById('agent-status-text').textContent = DEMO ? 'DEMO DATA' : 'ONLINE';
-    // Assistant runs on EC2, often stopped: hide the mic unless it answers within 3 s.
-    fetch(`${AGENT_URL}/api/config`, { signal: AbortSignal.timeout(3000) })
-      .then(r => { if (!r.ok) throw new Error(r.status); })
-      .catch(() => {
-        toggleChatBtn.style.display = 'none';
-        document.getElementById('agent-status-text').textContent += ' · Trợ lý đang tắt';
-      });
+
+    if (DEMO) {
+      statusPill.className = 'status-pill warning';
+      statusLabel.textContent = 'DEMO DATA';
+      syncDot.className = 'sync-dot demo';
+      syncText.textContent = 'Sample dataset';
+    } else {
+      statusPill.className = 'status-pill normal';
+      statusLabel.textContent = 'ONLINE';
+      syncDot.className = 'sync-dot online';
+      syncText.textContent = `AWS synced · ${sessionsList.length} sessions`;
+    }
+
+    // Check Voice Agent availability (EC2 may be stopped to save credit)
+    if (AGENT_BASE) {
+      fetch(`${AGENT_BASE}/api/config`, { signal: AbortSignal.timeout(3000) })
+        .then(r => { if (!r.ok) throw new Error(r.status); })
+        .catch(() => {
+          toggleChatBtn.style.display = 'none';
+          if (syncText) syncText.textContent += ' · Voice off';
+        });
+    }
   } catch (e) {
     console.error('Error loading data:', e);
-    document.getElementById('agent-status-text').textContent = 'DATA ERROR';
-    document.getElementById('agent-status-dot').style.background = 'var(--danger)';
+    statusPill.className = 'status-pill critical';
+    statusLabel.textContent = 'DATA ERROR';
+    syncDot.className = 'sync-dot error';
+    syncText.textContent = 'Connection error';
   }
 }
 
 // ========== Navigation ==========
+function switchPanel(target) {
+  activePanel = target;
+  navBtns.forEach(b => b.classList.toggle('active', b.dataset.panel === target));
+  panels.forEach(p => p.classList.toggle('active', p.id === `panel-${target}`));
+  panelHeading.textContent = PANEL_TITLES[target] || 'Dashboard';
+
+  if (target === 'overview') renderOverview();
+  if (target === 'sleep') renderSleep();
+  if (target === 'vitals') renderVitals();
+  if (target === 'alerts') renderAlerts();
+
+  if (window.innerWidth <= 900) {
+    sidebar.classList.remove('open');
+    sidebarBackdrop.classList.remove('open');
+  }
+}
+
+function rerenderCurrentView() {
+  switchPanel(activePanel);
+}
+
 function setupNavigation() {
   navBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const target = btn.dataset.panel;
-      navBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      panels.forEach(p => p.classList.remove('active'));
-      document.getElementById(`panel-${target}`).classList.add('active');
+    btn.addEventListener('click', () => switchPanel(btn.dataset.panel));
+  });
+}
 
-      // Lazy render
-      if (target === 'sleep' && !document.getElementById('chart-eeg')._rendered) renderSleep();
-      if (target === 'vitals' && !document.getElementById('chart-spo2')._rendered) renderVitals();
-      if (target === 'alerts' && !document.getElementById('alerts-container')._rendered) renderAlerts();
+function setupSidebar() {
+  const close = () => {
+    sidebar.classList.remove('open');
+    sidebarBackdrop.classList.remove('open');
+  };
+  menuToggle?.addEventListener('click', () => {
+    const open = sidebar.classList.toggle('open');
+    sidebarBackdrop.classList.toggle('open', open);
+  });
+  sidebarBackdrop?.addEventListener('click', close);
+}
 
-      // Close sidebar on mobile
-      if (window.innerWidth <= 900) sidebar.classList.remove('open');
+// ========== Connected Sensors (Sidebar) ==========
+function updateConnectedSensors() {
+  const seen = new Set();
+  sessionsList.forEach(s => (s.metadata?.devices || []).forEach(d => seen.add(d)));
+  if (latestData?.heart_rate?.source_device) seen.add(latestData.heart_rate.source_device);
+  if (latestData?.spo2?.source_device) seen.add(latestData.spo2.source_device);
+  if (recentMeasurements.length > 0) seen.add('yuwell_yx110');
+  if (DEMO) ['muse2', 'magene_h303', 'yuwell_yx110'].forEach(d => seen.add(d));
+
+  const map = [
+    ['muse2', seen.has('muse2') || seen.has('muse2_ppg')],
+    ['h303', seen.has('magene_h303')],
+    ['yx110', seen.has('yuwell_yx110')],
+  ];
+  map.forEach(([id, active]) => {
+    document.getElementById(`sensor-${id}`)?.classList.toggle('active', active);
+    const st = document.getElementById(`sensor-${id}-state`);
+    if (st) st.textContent = active ? (DEMO ? 'Sample' : 'Recorded') : 'Idle';
+  });
+}
+
+// ========== Profile ==========
+function renderProfile() {
+  if (!profileData) return;
+  const d = profileData.demographics;
+  const genderText = d.gender === 'male' ? 'Male' : d.gender === 'female' ? 'Female' : 'Other';
+  document.getElementById('profile-name').textContent = `Subject ${profileData.metadata.user_id.split('-').pop()}`;
+  document.getElementById('profile-meta').textContent = `${d.age} yrs · ${genderText} · ${d.height_cm} cm / ${d.weight_kg} kg`;
+  document.getElementById('stat-bmi').textContent = d.calculated_metrics.bmi.toFixed(1);
+  document.getElementById('stat-bmr').textContent = `${d.calculated_metrics.bmr_kcal} kcal`;
+  document.getElementById('stat-maxhr').textContent = `${profileData.physiological_baselines.max_heart_rate} bpm`;
+  const bp = profileData.physiological_baselines.blood_pressure_baseline;
+  document.getElementById('stat-bp').textContent = `${bp.systolic}/${bp.diastolic}`;
+}
+
+// ========== Overview Panel ==========
+function renderOverview() {
+  if (!vitalsData || !sessionData) return;
+
+  // 1. Heart Rate KPI
+  const hrLog = vitalsData.heart_rate_log || [];
+  const hrVal = !DEMO && latestData?.heart_rate?.bpm
+    ? Number(latestData.heart_rate.bpm)
+    : (hrLog.length ? Number(hrLog[hrLog.length - 1].bpm) : null);
+  const hrMeta = !DEMO && latestData?.heart_rate
+    ? `${formatDevice(latestData.heart_rate.source_device)} · ${formatVNTime(latestData.heart_rate.timestamp)}`
+    : (hrLog.length ? `${formatDevice(hrLog[hrLog.length - 1].source_device)} · ${formatVNTime(hrLog[hrLog.length - 1].timestamp)}` : 'No readings recorded');
+  const hSt = hrStatus(hrVal);
+  document.getElementById('ov-hr').textContent = hrVal ?? '—';
+  document.getElementById('ov-hr-meta').textContent = hrMeta;
+  setPill(document.getElementById('ov-hr-status'), hSt.cls, hSt.label);
+  document.getElementById('stat-card-hr').classList.toggle('is-warning', hSt.cls === 'warning');
+
+  // 2. SpO2 KPI
+  const spo2Val = !DEMO && latestData?.spo2?.spo2_pct
+    ? Number(latestData.spo2.spo2_pct)
+    : (vitalsData.daily_summary?.average_blood_oxygen_pct ?? null);
+  const spo2Meta = !DEMO && latestData?.spo2
+    ? `${formatDevice(latestData.spo2.source_device)} · ${formatVNTime(latestData.spo2.timestamp)}`
+    : (spo2Val != null ? `Daily average · ${vitalsData.metadata?.date || 'Sample'}` : 'No SpO₂ readings');
+  const sSt = spo2Status(spo2Val);
+  document.getElementById('ov-spo2').textContent = spo2Val ?? '—';
+  document.getElementById('ov-spo2-meta').textContent = spo2Meta;
+  setPill(document.getElementById('ov-spo2-status'), sSt.cls, sSt.label);
+  document.getElementById('stat-card-spo2').classList.toggle('is-critical', sSt.cls === 'critical');
+
+  // 3. Sleep Score (Demo) OR Latest EEG Alpha (Live)
+  const sleepSummary = vitalsData.daily_summary?.sleep_summary || {};
+  const eegSession = sessionsList.find(hasEegData);
+  if (sleepSummary.sleep_score) {
+    const hrs = sleepSummary.total_sleep_seconds ? (sleepSummary.total_sleep_seconds / 3600).toFixed(1) : null;
+    document.getElementById('ov-third-label').textContent = 'Sleep Score';
+    document.getElementById('ov-sleep').textContent = sleepSummary.sleep_score;
+    document.getElementById('ov-third-unit').textContent = 'pts';
+    document.getElementById('ov-third-meta').textContent = hrs ? `${hrs}h total sleep` : 'Overnight summary';
+    setPill(document.getElementById('ov-third-status'), sleepSummary.sleep_score >= 75 ? 'normal' : 'warning', sleepSummary.sleep_score >= 75 ? 'Good' : 'Fair');
+  } else if (eegSession) {
+    const alphaPct = (eegSession.summary_insights.average_eeg.alpha * 100).toFixed(1);
+    document.getElementById('ov-third-label').textContent = 'EEG Alpha';
+    document.getElementById('ov-sleep').textContent = alphaPct;
+    document.getElementById('ov-third-unit').textContent = '% rel';
+    document.getElementById('ov-third-meta').textContent = `Muse 2 · ${formatVNTime(eegSession.metadata.timestamp_start)}`;
+    setPill(document.getElementById('ov-third-status'), 'info', '8–12 Hz');
+  } else {
+    document.getElementById('ov-third-label').textContent = 'EEG Alpha';
+    document.getElementById('ov-sleep').textContent = '—';
+    document.getElementById('ov-third-unit').textContent = '% rel';
+    document.getElementById('ov-third-meta').textContent = 'No Muse 2 session';
+    setPill(document.getElementById('ov-third-status'), 'neutral', 'No data');
+  }
+
+  // 4. Blood Pressure KPI
+  const bp = vitalsData.daily_summary?.average_blood_pressure || {};
+  if (bp.systolic && bp.diastolic) {
+    document.getElementById('ov-bp').textContent = `${bp.systolic}/${bp.diastolic}`;
+    document.getElementById('ov-bp-meta').textContent = `Baseline ${profileData?.physiological_baselines?.blood_pressure_baseline?.systolic}/${profileData?.physiological_baselines?.blood_pressure_baseline?.diastolic}`;
+    setPill(document.getElementById('ov-bp-status'), 'normal', 'Normal');
+  } else {
+    document.getElementById('ov-bp').textContent = '—';
+    document.getElementById('ov-bp-meta').textContent = 'No BP sensor connected';
+    setPill(document.getElementById('ov-bp-status'), 'neutral', 'No sensor');
+  }
+
+  renderHRDailyChart();
+  renderSessionSnapshot(eegSession || sessionData);
+  renderRecentSessionsTable();
+  renderInsights();
+}
+
+function renderHRDailyChart() {
+  destroyChart('hrDaily');
+  const canvas = document.getElementById('chart-hr-daily');
+  if (!canvas) return;
+  const ct = getChartTheme();
+  const hrLog = vitalsData.heart_rate_log || [];
+
+  let labels = [];
+  let values = [];
+  let metas = [];
+
+  if (hrLog.length >= 2) {
+    document.getElementById('hr-chart-title').textContent = 'Heart Rate Today';
+    document.getElementById('hr-chart-sub').textContent = `Daily log (${vitalsData.metadata?.date || 'sample'}) · normal resting guide 60–100 bpm`;
+    document.getElementById('hr-chart-badge').textContent = DEMO ? 'Sample 24h' : 'Daily Log';
+    labels = hrLog.map(d => formatVNTime(d.timestamp, false));
+    values = hrLog.map(d => Number(d.bpm));
+    metas = hrLog.map(d => formatDevice(d.source_device));
+  } else if (sessionsList.length > 0) {
+    document.getElementById('hr-chart-title').textContent = 'Session Heart Rate Trend';
+    document.getElementById('hr-chart-sub').textContent = 'Mean BPM across recorded AWS sessions · dashed upper resting bound 100 bpm';
+    document.getElementById('hr-chart-badge').textContent = `${sessionsList.length} Sessions`;
+    const chronological = [...sessionsList].reverse();
+    labels = chronological.map(s => formatVNTime(s.metadata?.timestamp_start, true));
+    values = chronological.map(s => Number(s.summary_insights?.average_vitals?.heart_rate_bpm || 0));
+    metas = chronological.map(s => `${capitalize(s.metadata?.session_type)} · ${formatDuration(s.metadata?.duration_seconds)} · ${formatDevice(s.summary_insights?.average_vitals?.heart_rate_source)}`);
+  }
+
+  const ref100 = labels.map(() => 100);
+  const ctx = canvas.getContext('2d');
+  charts.hrDaily = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Heart Rate (bpm)',
+          data: values,
+          borderColor: ct.rose,
+          backgroundColor: (c) => {
+            const g = c.chart.ctx.createLinearGradient(0, 0, 0, c.chart.height);
+            g.addColorStop(0, ct.dark ? 'rgba(251,113,133,0.22)' : 'rgba(225,29,72,0.12)');
+            g.addColorStop(1, 'rgba(225,29,72,0)');
+            return g;
+          },
+          fill: true,
+          tension: 0.35,
+          borderWidth: 2.2,
+          pointRadius: hrLog.length >= 2 ? 2.5 : 5,
+          pointHoverRadius: 7,
+          pointBackgroundColor: ct.rose,
+          pointBorderColor: ct.dark ? '#111827' : '#ffffff',
+          pointBorderWidth: 2,
+        },
+        {
+          label: 'Resting Upper (100 bpm)',
+          data: ref100,
+          borderColor: ct.amber,
+          borderDash: [5, 5],
+          borderWidth: 1.25,
+          pointRadius: 0,
+          fill: false,
+          tension: 0,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top',
+          align: 'end',
+          labels: { color: ct.text, boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 11, family: "'Plus Jakarta Sans', sans-serif" } },
+        },
+        tooltip: {
+          ...baseTooltip(),
+          callbacks: {
+            afterBody: (items) => {
+              const idx = items[0]?.dataIndex;
+              return idx != null && metas[idx] ? metas[idx] : '';
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 }, maxTicksLimit: 8 },
+        },
+        y: {
+          grid: { color: ct.grid },
+          ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 } },
+          suggestedMin: 45,
+          suggestedMax: 120,
+        },
+      },
+    },
+  });
+}
+
+function renderSessionSnapshot(targetSession) {
+  const container = document.getElementById('session-snapshot');
+  const activityWrap = document.getElementById('activity-wrap');
+  const badge = document.getElementById('snapshot-badge');
+  const title = document.getElementById('snapshot-title');
+  const sub = document.getElementById('snapshot-sub');
+  if (!container) return;
+
+  const act = vitalsData.activities || {};
+  const hasActivity = (act.active_minutes || 0) > 0 || (act.calories_burned_kcal || 0) > 0;
+
+  if (DEMO && hasActivity) {
+    title.textContent = 'Daily Activity';
+    sub.textContent = 'Progress against daily targets';
+    badge.textContent = 'Sample';
+    container.innerHTML = '';
+    activityWrap.hidden = false;
+    renderActivityChart();
+    return;
+  }
+
+  activityWrap.hidden = true;
+  const latest = sessionData;
+  const meta = latest?.metadata || {};
+  const v = latest?.summary_insights?.average_vitals || {};
+  title.textContent = 'Latest Session';
+  sub.textContent = meta.timestamp_start ? formatVNTime(meta.timestamp_start) : 'No session recorded';
+  badge.textContent = capitalize(meta.session_type);
+
+  const devices = (meta.devices || []).map(d => `<span class="sensor-chip">${esc(formatDevice(d))}</span>`).join('')
+    || '<span class="sensor-chip">No devices</span>';
+
+  const eegSource = hasEegData(targetSession) ? targetSession : null;
+  let eegHtml = '';
+  if (eegSource) {
+    const e = eegSource.summary_insights.average_eeg;
+    const rows = [
+      ['Delta', e.delta, BAND_COLORS.delta],
+      ['Theta', e.theta, BAND_COLORS.theta],
+      ['Alpha', e.alpha, BAND_COLORS.alpha],
+      ['Beta', e.beta, BAND_COLORS.beta],
+    ];
+    eegHtml = `
+      <div class="mini-eeg">
+        <span class="mini-eeg-title">EEG Relative Bands (${esc(eegSource.metadata.session_id)})</span>
+        ${rows.map(([name, val, color]) => {
+          const pct = Math.max(0, Math.min(100, (val || 0) * 100));
+          return `
+            <div class="mini-bar-row">
+              <span class="mini-bar-label">${name}</span>
+              <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div></div>
+              <span class="mini-bar-val">${pct.toFixed(1)}%</span>
+            </div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  container.innerHTML = `
+    <div class="snapshot-kv">
+      <div class="snapshot-cell">
+        <span class="snapshot-label">Duration</span>
+        <span class="snapshot-val">${esc(formatDuration(meta.duration_seconds))}</span>
+      </div>
+      <div class="snapshot-cell">
+        <span class="snapshot-label">Avg HR</span>
+        <span class="snapshot-val">${v.heart_rate_bpm ? `${esc(v.heart_rate_bpm)} bpm` : '—'}</span>
+      </div>
+      <div class="snapshot-cell">
+        <span class="snapshot-label">HR Source</span>
+        <span class="snapshot-val">${esc(formatDevice(v.heart_rate_source))}</span>
+      </div>
+      <div class="snapshot-cell">
+        <span class="snapshot-label">Raw Archive</span>
+        <span class="snapshot-val">${meta.raw_data_s3_key ? 'S3 Gzip' : 'Pending'}</span>
+      </div>
+    </div>
+    <div class="chip-row">${devices}</div>
+    ${eegHtml}
+  `;
+}
+
+function renderActivityChart() {
+  destroyChart('activity');
+  const canvas = document.getElementById('chart-activity');
+  if (!canvas) return;
+  const ct = getChartTheme();
+  const a = vitalsData.activities || {};
+  const goalMin = 60;
+  const goalCal = 2500;
+
+  charts.activity = new Chart(canvas.getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Active min', 'Calories'],
+      datasets: [{
+        data: [
+          Math.min(((a.active_minutes || 0) / goalMin) * 100, 100),
+          Math.min(((a.calories_burned_kcal || 0) / goalCal) * 100, 100),
+        ],
+        backgroundColor: [ct.teal, ct.amber],
+        borderWidth: 0,
+        borderRadius: 5,
+        spacing: 3,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '68%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...baseTooltip(),
+          callbacks: { label: c => `${c.label}: ${Number(c.raw).toFixed(0)}%` },
+        },
+      },
+    },
+  });
+
+  document.getElementById('activity-stats').innerHTML = `
+    <div class="activity-row"><span>Active minutes</span><span class="mono"><strong>${a.active_minutes || 0}</strong> / ${goalMin}</span></div>
+    <div class="activity-row"><span>Calories</span><span class="mono"><strong>${(a.calories_burned_kcal || 0).toLocaleString()}</strong> / ${goalCal.toLocaleString()}</span></div>
+  `;
+}
+
+function renderRecentSessionsTable() {
+  const tbody = document.getElementById('recent-sessions-body');
+  const badge = document.getElementById('sessions-count-badge');
+  if (!tbody) return;
+
+  badge.textContent = String(sessionsList.length);
+  if (!sessionsList.length) {
+    tbody.innerHTML = '<tr class="non-clickable"><td colspan="6" class="empty-cell">No sessions found</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = sessionsList.map((s, idx) => {
+    const m = s.metadata || {};
+    const v = s.summary_insights?.average_vitals || {};
+    const hr = Number(v.heart_rate_bpm || 0);
+    const devices = (m.devices || []).map(d => d === 'magene_h303' ? 'H303' : d === 'muse2' ? 'Muse 2' : d).join(', ') || '—';
+    const archive = m.raw_data_s3_key
+      ? '<span class="status-pill normal">S3</span>'
+      : (DEMO ? '<span class="status-pill neutral">Demo</span>' : '<span class="status-pill neutral">—</span>');
+    return `
+      <tr data-session-idx="${idx}" title="Inspect session in EEG & Sleep">
+        <td class="mono">${esc(formatVNTime(m.timestamp_start))}</td>
+        <td>${esc(capitalize(m.session_type))}</td>
+        <td>${esc(devices)}</td>
+        <td class="num">${esc(formatDuration(m.duration_seconds))}</td>
+        <td class="num">${hr > 0 ? `${hr} bpm` : '—'}</td>
+        <td>${archive}</td>
+      </tr>`;
+  }).join('');
+
+  tbody.querySelectorAll('tr[data-session-idx]').forEach(row => {
+    row.addEventListener('click', () => {
+      const idx = Number(row.dataset.sessionIdx);
+      if (sessionsList[idx]) {
+        selectedSession = sessionsList[idx];
+        switchPanel('sleep');
+      }
     });
   });
 }
 
-// ========== Sidebar ==========
-function setupSidebar() {
-  menuToggle.addEventListener('click', () => {
-    sidebar.classList.toggle('open');
-  });
-  // Click outside to close on mobile
-  document.addEventListener('click', (e) => {
-    if (window.innerWidth <= 900 && sidebar.classList.contains('open')) {
-      if (!sidebar.contains(e.target) && e.target !== menuToggle && !menuToggle.contains(e.target)) {
-        sidebar.classList.remove('open');
-      }
-    }
+function renderInsights() {
+  const list = document.getElementById('insight-list');
+  const badge = document.getElementById('insights-badge');
+  if (!list) return;
+
+  const bullets = sessionData?.summary_insights?.ai_summary_bullets || [];
+  if (bullets.length > 0) {
+    badge.textContent = DEMO ? 'Sample AI' : 'Session AI';
+    list.innerHTML = bullets.map(text => `<li><span class="insight-bullet"></span><span>${esc(text)}</span></li>`).join('');
+    return;
+  }
+
+  badge.textContent = 'Live Rules';
+  const items = [];
+  if (latestData?.heart_rate?.bpm) {
+    const hr = Number(latestData.heart_rate.bpm);
+    const st = hrStatus(hr);
+    items.push(`<strong>Heart Rate ${hr} bpm (${st.label}):</strong> measured via ${formatDevice(latestData.heart_rate.source_device)} at ${formatVNTime(latestData.heart_rate.timestamp)}.`);
+  }
+  if (latestData?.spo2?.spo2_pct) {
+    const sp = Number(latestData.spo2.spo2_pct);
+    const st = spo2Status(sp);
+    items.push(`<strong>SpO₂ ${sp}% (${st.label}):</strong> spot reading via ${formatDevice(latestData.spo2.source_device)} at ${formatVNTime(latestData.spo2.timestamp)}.`);
+  }
+  const eegCount = sessionsList.filter(hasEegData).length;
+  const s3Count = sessionsList.filter(s => s.metadata?.raw_data_s3_key).length;
+  if (sessionsList.length > 0) {
+    items.push(`<strong>Archive &amp; Coverage:</strong> ${s3Count}/${sessionsList.length} sessions backed up to S3 gzip; ${eegCount} include Muse 2 EEG band summaries.`);
+  }
+  items.push('<strong>Unmeasured Signals:</strong> Blood pressure (no hardware) and HRV (H303 repeats RR at 2 Hz) are intentionally omitted to avoid fabricated data.');
+  list.innerHTML = items.map(html => `<li><span class="insight-bullet"></span><span>${html}</span></li>`).join('');
+}
+
+// ========== EEG & Sleep Panel ==========
+function renderSleep() {
+  const target = selectedSession || sessionData || emptySession();
+  renderEegSessionPicker(target);
+
+  const hasSeries = (target.eeg_series || []).length > 0;
+  const hasBlocks = (target.cognitive_states?.state_blocks || []).length > 0;
+  const hasDist = Object.keys(target.cognitive_states?.state_distribution || {}).length > 0;
+
+  document.getElementById('hypnogram-card').hidden = !hasBlocks;
+  document.getElementById('sleep-vitals-card').hidden = (target.vitals_series || []).length === 0;
+  document.getElementById('sleep-scope-notice').hidden = hasBlocks;
+
+  if (hasSeries) {
+    renderEegSeriesChart(target);
+  } else {
+    renderEegBandBarChart(target);
+  }
+
+  if (hasDist) {
+    renderSleepDistChart(target);
+    document.getElementById('eeg-ratios').hidden = true;
+  } else {
+    renderEegCompositionChart(target);
+  }
+
+  if (hasBlocks) renderHypnogram(target);
+  if ((target.vitals_series || []).length > 0) renderSleepVitals(target);
+}
+
+function renderEegSessionPicker(active) {
+  const bar = document.getElementById('eeg-session-picker');
+  const chips = document.getElementById('eeg-session-chips');
+  if (!bar || !chips) return;
+
+  if (DEMO || sessionsList.length <= 1) {
+    bar.hidden = true;
+    return;
+  }
+  bar.hidden = false;
+  chips.innerHTML = sessionsList.map((s, idx) => {
+    const isAct = s.metadata?.session_id === active.metadata?.session_id;
+    const tag = hasEegData(s) ? 'EEG' : 'HR only';
+    return `<button type="button" class="picker-chip${isAct ? ' active' : ''}" data-idx="${idx}">${esc(formatVNTime(s.metadata?.timestamp_start))} · ${tag}</button>`;
+  }).join('');
+
+  chips.querySelectorAll('.picker-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedSession = sessionsList[Number(btn.dataset.idx)];
+      renderSleep();
+    });
   });
 }
 
-// ========== Chat Panel + Audio Agent Integration ==========
-const AGENT_WS_URL = AGENT_URL.replace(/^http/, 'ws') + '/ws';  // https -> wss
+function renderEegSeriesChart(session) {
+  destroyChart('eeg');
+  const ct = getChartTheme();
+  const eeg = session.eeg_series;
+  document.getElementById('eeg-chart-title').textContent = 'Overnight EEG Brainwaves';
+  document.getElementById('eeg-chart-sub').textContent = 'Relative spectral power trajectory over sleep';
+  document.getElementById('eeg-chart-badge').textContent = 'Time Series';
 
-// Audio Agent state
+  const makeDs = (label, key, color) => ({
+    label,
+    data: eeg.map(d => d[key]),
+    borderColor: color,
+    backgroundColor: 'transparent',
+    tension: 0.35,
+    borderWidth: 2,
+    pointRadius: 2.5,
+    pointHoverRadius: 5,
+  });
+
+  charts.eeg = new Chart(document.getElementById('chart-eeg').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: eeg.map(d => d.timestamp),
+      datasets: [
+        makeDs('Alpha (8–12 Hz)', 'alpha', BAND_COLORS.alpha),
+        makeDs('Beta (12–30 Hz)', 'beta', BAND_COLORS.beta),
+        makeDs('Theta (4–8 Hz)', 'theta', BAND_COLORS.theta),
+        makeDs('Delta (1–4 Hz)', 'delta', BAND_COLORS.delta),
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: ct.text, usePointStyle: true, pointStyle: 'circle', font: { size: 11.5 } } },
+        tooltip: baseTooltip(),
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 } } },
+        y: { grid: { color: ct.grid }, ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 } }, min: 0, max: 0.7 },
+      },
+    },
+  });
+}
+
+function renderEegBandBarChart(session) {
+  destroyChart('eeg');
+  const ct = getChartTheme();
+  const e = session.summary_insights?.average_eeg || {};
+  const hasAny = hasEegData(session);
+  document.getElementById('eeg-chart-title').textContent = hasAny
+    ? `EEG Relative Band Power — ${session.metadata?.session_id}`
+    : 'EEG Relative Band Power';
+  document.getElementById('eeg-chart-sub').textContent = hasAny
+    ? 'Mean of 4 Muse 2 channels (TP9, AF7, AF8, TP10) · note frontal blink elevates Delta'
+    : 'Muse 2 was not worn during this session — select an EEG session above';
+  document.getElementById('eeg-chart-badge').textContent = hasAny ? 'Muse 2 · 256 Hz' : 'No EEG';
+
+  const values = [
+    ((e.delta || 0) * 100),
+    ((e.theta || 0) * 100),
+    ((e.alpha || 0) * 100),
+    ((e.beta || 0) * 100),
+  ];
+
+  charts.eeg = new Chart(document.getElementById('chart-eeg').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: ['Delta (1–4 Hz)', 'Theta (4–8 Hz)', 'Alpha (8–12 Hz)', 'Beta (12–30 Hz)'],
+      datasets: [{
+        label: 'Relative Power (%)',
+        data: values,
+        backgroundColor: [BAND_COLORS.delta, BAND_COLORS.theta, BAND_COLORS.alpha, BAND_COLORS.beta],
+        borderRadius: 6,
+        maxBarThickness: 64,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...baseTooltip(),
+          callbacks: { label: c => `${Number(c.raw).toFixed(2)}% relative power` },
+        },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: ct.textStrong, font: { size: 12, weight: '500' } } },
+        y: {
+          grid: { color: ct.grid },
+          ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 }, callback: v => `${v}%` },
+          beginAtZero: true,
+          suggestedMax: 80,
+        },
+      },
+    },
+  });
+}
+
+function renderSleepDistChart(session) {
+  destroyChart('sleepDist');
+  const ct = getChartTheme();
+  const dist = session.cognitive_states.state_distribution;
+  document.getElementById('dist-chart-title').textContent = 'Sleep Stage Distribution';
+  document.getElementById('dist-chart-sub').textContent = 'Share of total sleep duration';
+
+  charts.sleepDist = new Chart(document.getElementById('chart-sleep-dist').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(dist),
+      datasets: [{
+        data: Object.values(dist).map(v => (v * 100).toFixed(1)),
+        backgroundColor: ['#d97706', '#0284c7', '#4338ca', '#7c3aed'],
+        borderWidth: 0,
+        borderRadius: 5,
+        spacing: 3,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '64%',
+      plugins: {
+        legend: { position: 'bottom', labels: { color: ct.text, usePointStyle: true, pointStyle: 'circle', padding: 12, font: { size: 11.5 } } },
+        tooltip: { ...baseTooltip(), callbacks: { label: c => `${c.label}: ${c.raw}%` } },
+      },
+    },
+  });
+}
+
+function renderEegCompositionChart(session) {
+  destroyChart('sleepDist');
+  const ct = getChartTheme();
+  const e = session.summary_insights?.average_eeg || {};
+  const ratiosEl = document.getElementById('eeg-ratios');
+  document.getElementById('dist-chart-title').textContent = 'Spectral Composition';
+  document.getElementById('dist-chart-sub').textContent = '4-band share & key ratios';
+
+  const vals = [e.delta || 0, e.theta || 0, e.alpha || 0, e.beta || 0];
+  const sum = vals.reduce((a, b) => a + b, 0);
+
+  charts.sleepDist = new Chart(document.getElementById('chart-sleep-dist').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Delta', 'Theta', 'Alpha', 'Beta'],
+      datasets: [{
+        data: sum > 0 ? vals.map(v => Number(((v / sum) * 100).toFixed(1))) : [1],
+        backgroundColor: sum > 0 ? [BAND_COLORS.delta, BAND_COLORS.theta, BAND_COLORS.alpha, BAND_COLORS.beta] : [ct.grid],
+        borderWidth: 0,
+        borderRadius: 4,
+        spacing: sum > 0 ? 3 : 0,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '64%',
+      plugins: {
+        legend: { display: sum > 0, position: 'bottom', labels: { color: ct.text, usePointStyle: true, pointStyle: 'circle', padding: 10, font: { size: 11.5 } } },
+        tooltip: { enabled: sum > 0, ...baseTooltip(), callbacks: { label: c => `${c.label}: ${c.raw}%` } },
+      },
+    },
+  });
+
+  if (sum > 0) {
+    ratiosEl.hidden = false;
+    const fmt = (a, b) => (b > 0 ? (a / b).toFixed(2) : '—');
+    ratiosEl.innerHTML = `
+      <div class="ratio-cell"><span class="ratio-name">α / β</span><span class="ratio-val">${fmt(e.alpha, e.beta)}</span></div>
+      <div class="ratio-cell"><span class="ratio-name">θ / α</span><span class="ratio-val">${fmt(e.theta, e.alpha)}</span></div>
+      <div class="ratio-cell"><span class="ratio-name">θ / β</span><span class="ratio-val">${fmt(e.theta, e.beta)}</span></div>
+    `;
+  } else {
+    ratiosEl.hidden = true;
+  }
+}
+
+function renderHypnogram(session) {
+  const canvas = document.getElementById('canvas-hypnogram');
+  const blocks = session.cognitive_states?.state_blocks || [];
+  if (!canvas || !blocks.length) return;
+  const ct = getChartTheme();
+
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  canvas.style.width = `${rect.width}px`;
+  canvas.style.height = `${rect.height}px`;
+
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, rect.width, rect.height);
+
+  const W = rect.width;
+  const H = rect.height;
+  const padTop = 16;
+  const padBottom = 32;
+  const padLeft = 4;
+  const padRight = 12;
+  const chartW = W - padLeft - padRight;
+  const chartH = H - padTop - padBottom;
+  const totalDuration = blocks.reduce((s, b) => s + b.duration_seconds, 0);
+
+  const stateLevel = { Awake: 0, REM: 1, Light: 2, Deep: 3 };
+  const stateColors = { Awake: '#d97706', REM: '#7c3aed', Light: '#0284c7', Deep: '#4338ca' };
+  const levelH = chartH / 3;
+  const yForLevel = lvl => padTop + lvl * levelH;
+  const xForTime = sec => padLeft + (sec / totalDuration) * chartW;
+
+  ctx.strokeStyle = ct.grid;
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 4; i++) {
+    const y = yForLevel(i);
+    ctx.beginPath();
+    ctx.moveTo(padLeft, y);
+    ctx.lineTo(W - padRight, y);
+    ctx.stroke();
+  }
+
+  let elapsed = 0;
+  const steps = blocks.map(b => {
+    const x1 = xForTime(elapsed);
+    const x2 = xForTime(elapsed + b.duration_seconds);
+    elapsed += b.duration_seconds;
+    return { x1, x2, y: yForLevel(stateLevel[b.state] ?? 2), state: b.state };
+  });
+
+  const bottomY = yForLevel(3) + 4;
+  steps.forEach(s => {
+    const g = ctx.createLinearGradient(0, s.y, 0, bottomY);
+    g.addColorStop(0, `${stateColors[s.state] || '#0284c7'}30`);
+    g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g;
+    ctx.fillRect(s.x1, s.y, s.x2 - s.x1, bottomY - s.y);
+  });
+
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  steps.forEach((s, i) => {
+    ctx.strokeStyle = stateColors[s.state] || '#0284c7';
+    ctx.beginPath();
+    if (i > 0) ctx.moveTo(s.x1, steps[i - 1].y);
+    else ctx.moveTo(s.x1, s.y);
+    ctx.lineTo(s.x1, s.y);
+    ctx.lineTo(s.x2, s.y);
+    ctx.stroke();
+  });
+
+  ctx.fillStyle = ct.text;
+  ctx.font = '10.5px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  const startMs = new Date(blocks[0].start_time).getTime();
+  const totalMs = new Date(blocks[blocks.length - 1].end_time).getTime() - startMs;
+  for (let i = 0; i <= 5; i++) {
+    const frac = i / 5;
+    const d = new Date(startMs + frac * totalMs);
+    ctx.fillText(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`, padLeft + frac * chartW, H - 8);
+  }
+
+  const summaryEl = document.getElementById('hypnogram-summary');
+  const dist = session.cognitive_states.state_distribution || {};
+  const totalSec = session.metadata.duration_seconds || totalDuration;
+  summaryEl.innerHTML = [
+    ['Awake', 'awake'],
+    ['REM', 'rem'],
+    ['Light', 'light'],
+    ['Deep', 'deep'],
+  ].map(([key, cls]) => {
+    const pct = dist[key] || 0;
+    const mins = Math.round(pct * totalSec / 60);
+    const hrs = Math.floor(mins / 60);
+    const timeStr = hrs > 0 ? `${hrs}h ${mins % 60}m` : `${mins}m`;
+    return `
+      <div class="hyp-summary-item">
+        <span class="hyp-summary-dot ${cls}"></span>
+        <div class="hyp-summary-text">
+          <span class="hyp-summary-label">${key}</span>
+          <span class="hyp-summary-value">${timeStr} (${(pct * 100).toFixed(0)}%)</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderSleepVitals(session) {
+  destroyChart('sleepVitals');
+  const ct = getChartTheme();
+  const vs = session.vitals_series || [];
+  charts.sleepVitals = new Chart(document.getElementById('chart-sleep-vitals').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: vs.map(d => d.timestamp),
+      datasets: [
+        { label: 'Heart Rate (bpm)', data: vs.map(d => d.heart_rate), borderColor: ct.rose, tension: 0.35, borderWidth: 2, pointRadius: 2.5, yAxisID: 'y' },
+        { label: 'HRV (ms)', data: vs.map(d => d.hrv), borderColor: ct.sky, tension: 0.35, borderWidth: 2, pointRadius: 2.5, yAxisID: 'y1' },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: ct.text, usePointStyle: true, font: { size: 11.5 } } }, tooltip: baseTooltip() },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 } } },
+        y: { type: 'linear', position: 'left', grid: { color: ct.grid }, ticks: { color: ct.rose, font: { family: "'JetBrains Mono', monospace", size: 10.5 } }, title: { display: true, text: 'HR (bpm)', color: ct.rose } },
+        y1: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, ticks: { color: ct.sky, font: { family: "'JetBrains Mono', monospace", size: 10.5 } }, title: { display: true, text: 'HRV (ms)', color: ct.sky } },
+      },
+    },
+  });
+}
+
+// ========== Vitals Panel ==========
+function renderVitals() {
+  const ds = vitalsData?.daily_summary || {};
+  const act = vitalsData?.activities || {};
+  document.getElementById('vt-rhr').textContent = ds.resting_heart_rate_bpm ?? '—';
+  document.getElementById('vt-rhr-meta').textContent = vitalsData?.metadata?.date ? `Day summary · ${vitalsData.metadata.date}` : 'No daily record yet';
+  // shortcut: H303 RR repeats at a fixed 2 Hz, so session hrv_ms is not a real HRV (04_Data/gateway/session.py);
+  // show it again once beat-to-beat RR or PPG HRV exists.
+  document.getElementById('vt-hrv').textContent = '--';
+
+  const spo2Val = ds.average_blood_oxygen_pct ?? latestData?.spo2?.spo2_pct ?? null;
+  document.getElementById('vt-spo2').textContent = spo2Val ?? '—';
+  document.getElementById('vt-spo2-meta').textContent = ds.average_blood_oxygen_pct != null
+    ? `Daily average · ${vitalsData.metadata?.date}`
+    : (latestData?.spo2 ? `Latest spot · ${formatVNTime(latestData.spo2.timestamp)}` : 'No SpO₂ readings');
+
+  document.getElementById('vt-active').textContent = act.active_minutes ?? 0;
+  document.getElementById('vt-cal').textContent = (act.calories_burned_kcal ?? 0).toLocaleString();
+
+  renderHRZones();
+  renderSpO2Chart();
+  renderWorkouts();
+}
+
+function renderHRZones() {
+  const zones = profileData?.physiological_baselines?.target_heart_rate_zones;
+  const maxHR = profileData?.physiological_baselines?.max_heart_rate || 195;
+  const container = document.getElementById('hr-zones');
+  if (!container || !zones) return;
+
+  document.getElementById('hr-zones-sub').textContent = `Proportional scale from 0 to Max HR (${maxHR} bpm)`;
+  const cfg = [
+    ['warm_up', 'Warm-up', '#0284c7'],
+    ['fat_burn', 'Fat burn', '#0d9488'],
+    ['aerobic', 'Aerobic', '#d97706'],
+    ['anaerobic', 'Anaerobic', '#e11d48'],
+  ];
+  container.innerHTML = cfg.map(([key, label, color]) => {
+    const z = zones[key];
+    const left = Math.max(0, (z.min / maxHR) * 100);
+    const width = Math.max(2, ((z.max - z.min) / maxHR) * 100);
+    return `
+      <div class="hr-zone-row">
+        <span class="hr-zone-label" style="color:${color}">${label}</span>
+        <div class="hr-zone-bar-wrap">
+          <div class="hr-zone-bar" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%;background:${color}"></div>
+        </div>
+        <span class="hr-zone-range">${z.min}–${z.max} bpm</span>
+      </div>`;
+  }).join('');
+}
+
+function renderSpO2Chart() {
+  destroyChart('spo2');
+  const canvas = document.getElementById('chart-spo2');
+  if (!canvas) return;
+  const ct = getChartTheme();
+
+  let log = vitalsData?.blood_oxygen_log || [];
+  const badge = document.getElementById('spo2-chart-badge');
+  if (!log.length && recentMeasurements.length > 0) {
+    log = aggregateSpo2PerMinute(recentMeasurements);
+    badge.textContent = `${log.length} min buckets`;
+  } else {
+    badge.textContent = log.length ? `${log.length} readings` : 'No readings';
+  }
+
+  const labels = log.map(d => formatVNTime(d.timestamp, !DEMO));
+  const values = log.map(d => Number(d.spo2_pct));
+  const threshold = labels.map(() => 95);
+
+  charts.spo2 = new Chart(canvas.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'SpO₂ (%)',
+          data: values,
+          borderColor: ct.sky,
+          backgroundColor: (c) => {
+            const g = c.chart.ctx.createLinearGradient(0, 0, 0, c.chart.height);
+            g.addColorStop(0, ct.dark ? 'rgba(56,189,248,0.22)' : 'rgba(2,132,199,0.14)');
+            g.addColorStop(1, 'rgba(2,132,199,0)');
+            return g;
+          },
+          fill: true,
+          tension: 0.3,
+          borderWidth: 2.2,
+          pointRadius: 4.5,
+          pointBackgroundColor: ct.sky,
+          pointBorderColor: ct.dark ? '#111827' : '#ffffff',
+          pointBorderWidth: 2,
+          pointHoverRadius: 7,
+        },
+        {
+          label: 'Low SpO₂ Threshold (95%)',
+          data: threshold,
+          borderColor: ct.amber,
+          borderDash: [5, 5],
+          borderWidth: 1.25,
+          pointRadius: 0,
+          fill: false,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', align: 'end', labels: { color: ct.text, usePointStyle: true, font: { size: 11 } } },
+        tooltip: baseTooltip(),
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 }, maxTicksLimit: 8 } },
+        y: { grid: { color: ct.grid }, ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 }, callback: v => `${v}%` }, min: 90, max: 100 },
+      },
+    },
+  });
+}
+
+function renderWorkouts() {
+  const container = document.getElementById('workout-list');
+  const workouts = vitalsData?.workout_sessions || [];
+  if (!container) return;
+
+  if (!workouts.length) {
+    container.innerHTML = '<div class="empty-state">No workout sessions recorded for this day.</div>';
+    return;
+  }
+
+  container.innerHTML = workouts.map(w => {
+    const tStr = `${formatVNTime(w.timestamp_start, false)} – ${formatVNTime(w.timestamp_end, false)}`;
+    const mins = Math.round((w.duration_seconds || 0) / 60);
+    return `
+      <div class="workout-item">
+        <div class="workout-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>
+          </svg>
+        </div>
+        <div class="workout-details">
+          <div class="workout-name">${esc(w.type)}</div>
+          <div class="workout-time">${esc(tStr)} · ${mins} min</div>
+        </div>
+        <div class="workout-stats">
+          <div class="workout-stat"><span class="workout-stat-val" style="color:var(--rose)">${w.average_heart_rate}</span><span class="workout-stat-label">Avg HR</span></div>
+          <div class="workout-stat"><span class="workout-stat-val" style="color:var(--crit-text)">${w.max_heart_rate}</span><span class="workout-stat-label">Max HR</span></div>
+          <div class="workout-stat"><span class="workout-stat-val" style="color:var(--amber)">${w.calories_burned_kcal}</span><span class="workout-stat-label">kcal</span></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ========== Alerts Panel ==========
+function collectAlerts() {
+  const list = [];
+  if (!DEMO) {
+    if (latestData?.heart_rate?.bpm > 100) {
+      list.push({
+        type: 'Elevated Heart Rate',
+        severity: 'warning',
+        message: `Latest reading is ${latestData.heart_rate.bpm} bpm from ${formatDevice(latestData.heart_rate.source_device)} (above resting upper bound 100 bpm).`,
+        timestamp: latestData.heart_rate.timestamp,
+        tag: 'Live',
+      });
+    } else if (latestData?.heart_rate?.bpm > 0 && latestData.heart_rate.bpm < 50) {
+      list.push({
+        type: 'Low Heart Rate',
+        severity: 'warning',
+        message: `Latest reading is ${latestData.heart_rate.bpm} bpm from ${formatDevice(latestData.heart_rate.source_device)} (below 50 bpm).`,
+        timestamp: latestData.heart_rate.timestamp,
+        tag: 'Live',
+      });
+    }
+    if (latestData?.spo2?.spo2_pct && latestData.spo2.spo2_pct < 95) {
+      list.push({
+        type: 'Low SpO₂',
+        severity: latestData.spo2.spo2_pct < 90 ? 'critical' : 'warning',
+        message: `Latest reading is ${latestData.spo2.spo2_pct}% from ${formatDevice(latestData.spo2.source_device)}. Repeat the spot reading to verify.`,
+        timestamp: latestData.spo2.timestamp,
+        tag: 'Live',
+      });
+    }
+  }
+
+  (sessionData?.summary_insights?.alerts || []).forEach(a => {
+    list.push({
+      type: a.type.replace(/_/g, ' '),
+      severity: a.severity || 'info',
+      message: a.message,
+      timestamp: sessionData.metadata?.timestamp_start,
+      tag: DEMO ? 'Sample' : 'Session',
+    });
+  });
+
+  if (DEMO && alertsData?.proactive_alerts) {
+    alertsData.proactive_alerts.forEach(a => {
+      list.push({
+        type: a.vital_type.replace(/_/g, ' '),
+        severity: a.value < a.threshold ? 'warning' : 'info',
+        message: a.alert_text,
+        timestamp: a.timestamp,
+        tag: a.call_status || 'Sample',
+      });
+    });
+  }
+  return list;
+}
+
+function updateAlertBadge() {
+  const badge = document.getElementById('alert-badge');
+  if (!badge) return;
+  const count = collectAlerts().length;
+  badge.textContent = String(count);
+  badge.classList.toggle('has-alerts', count > 0);
+}
+
+function renderAlerts() {
+  const container = document.getElementById('alerts-container');
+  const logsContainer = document.getElementById('health-logs');
+  const countBadge = document.getElementById('alerts-count-badge');
+  const list = collectAlerts();
+  countBadge.textContent = String(list.length);
+  updateAlertBadge();
+
+  if (!list.length) {
+    container.innerHTML = '<div class="empty-state">All monitored live vitals are within normal thresholds.</div>';
+  } else {
+    container.innerHTML = list.map(a => {
+      const pillCls = a.severity === 'critical' ? 'critical' : a.severity === 'warning' ? 'warning' : 'info';
+      return `
+        <div class="alert-item severity-${esc(a.severity)}">
+          <div class="alert-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+          </div>
+          <div class="alert-body">
+            <div class="alert-head">
+              <span class="alert-title">${esc(capitalize(a.type))}</span>
+              <span class="status-pill ${pillCls}">${esc(a.tag)}</span>
+            </div>
+            <div class="alert-message">${esc(a.message)}</div>
+            <div class="alert-meta">${esc(formatVNTime(a.timestamp))}</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  const logs = DEMO ? (alertsData?.voice_health_logs || []) : [];
+  if (!logs.length) {
+    document.getElementById('logs-source-note').textContent = DEMO
+      ? 'No voice health logs in sample data'
+      : 'Voice health logging API is not connected yet (available in Demo mode)';
+    logsContainer.innerHTML = '<div class="empty-state">No structured voice logs recorded yet.</div>';
+    return;
+  }
+
+  logsContainer.innerHTML = logs.map(log => `
+    <div class="health-log-item">
+      <span class="health-log-category">${esc(log.category)}</span>
+      <span class="health-log-text">${esc(log.raw_statement)}</span>
+    </div>`).join('');
+}
+
+// ========== Voice Agent Integration ==========
+const AGENT_BASE = (typeof AGENT_URL !== 'undefined' && AGENT_URL) ? AGENT_URL : location.origin;
+const AGENT_WS_URL = AGENT_BASE.replace(/^http/, 'ws') + '/ws';
+
 let agentWs = null;
 let agentAudioCtx = null;
 let agentMicStream = null;
 let agentWorkletNode = null;
 let agentRunning = false;
-let outputAudioCtx = null;
 let nextStartTime = 0;
 let activeSources = [];
 let shouldTransitionToListening = false;
@@ -171,39 +1422,27 @@ let lastBubble = null;
 let lastWho = null;
 
 function setupChat() {
-  toggleChatBtn.addEventListener('click', () => {
-    chatPanel.classList.toggle('open');
-    toggleChatBtn.classList.toggle('active');
+  toggleChatBtn?.addEventListener('click', () => {
+    const open = chatPanel.classList.toggle('open');
+    toggleChatBtn.classList.toggle('active', open);
   });
-  closeChatBtn.addEventListener('click', () => {
+  closeChatBtn?.addEventListener('click', () => {
     chatPanel.classList.remove('open');
     toggleChatBtn.classList.remove('active');
   });
-
-  // Reset button
-  const resetBtn = document.getElementById('chat-reset');
-  if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-      clearAgentHistory();
-    });
-  }
-
-  // Orb: toggle voice agent
-  orb.addEventListener('click', () => {
-    agentRunning ? stopAgent() : startAgent();
-  });
+  document.getElementById('chat-reset')?.addEventListener('click', clearAgentHistory);
+  orb?.addEventListener('click', () => (agentRunning ? stopAgent() : startAgent()));
 }
 
-// Build the English system instruction with health context from loaded data.
+// Build the English system instruction (Prompt B factual format — never fabricates missing values).
 function buildSystemInstruction() {
   let prompt = 'You are an extremely friendly, warm health assistant that answers briefly (at most 2-3 sentences). '
     + 'You answer questions about the user\'s vital signs and health. '
     + 'Always reply in English. No markdown, emoji or lists, since the reply will be read aloud. '
     + 'Answer only from these facts. Never make up a number.\n\n';
 
-  // Small LLMs follow written facts far better than rules, so missing values are stated as "not measured".
   const vn = ts => new Date(ts).toLocaleString('en-GB', {
-    timeZone: 'Asia/Ho_Chi_Minh', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+    timeZone: 'Asia/Ho_Chi_Minh', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
   });
   const { heart_rate: hr, spo2 } = latestData || {};
   prompt += hr ? `Current heart rate: ${hr.bpm} bpm (${hr.source_device}, ${vn(hr.timestamp)} Vietnam time).\n`
@@ -211,51 +1450,40 @@ function buildSystemInstruction() {
   prompt += spo2 ? `Current SpO2: ${spo2.spo2_pct}% (${spo2.source_device}, ${vn(spo2.timestamp)} Vietnam time).\n`
     : 'Current SpO2: not measured.\n';
 
-  // Inject health data context
   if (profileData) {
     const d = profileData.demographics;
     const gender = d.gender === 'male' ? 'male' : 'female';
-    // Profile baselines (resting HR, BP) are sample values nothing has measured yet, so they stay out.
     prompt += `User profile: ${d.age} years old, ${gender}, ${d.height_cm} cm, ${d.weight_kg} kg, `
       + `BMI = ${d.calculated_metrics.bmi}, BMR = ${d.calculated_metrics.bmr_kcal} kcal.\n`;
   }
 
-
   if (vitalsData) {
-    const s = vitalsData.daily_summary;
+    const s = vitalsData.daily_summary || {};
     const facts = [];
     if (s.resting_heart_rate_bpm) facts.push(`resting heart rate ${s.resting_heart_rate_bpm} bpm`);
-    if (s.average_blood_pressure.systolic) facts.push(`average blood pressure ${s.average_blood_pressure.systolic}/${s.average_blood_pressure.diastolic} mmHg`);
+    if (s.average_blood_pressure?.systolic) facts.push(`average blood pressure ${s.average_blood_pressure.systolic}/${s.average_blood_pressure.diastolic} mmHg`);
     if (s.average_blood_oxygen_pct) facts.push(`average SpO2 ${s.average_blood_oxygen_pct}%`);
-    if (s.sleep_summary.sleep_score) facts.push(`sleep score ${s.sleep_summary.sleep_score}/100 over ${(s.sleep_summary.total_sleep_seconds / 3600).toFixed(1)} h`);
-    if (vitalsData.activities.active_minutes) facts.push(`${vitalsData.activities.active_minutes} active minutes, ${vitalsData.activities.calories_burned_kcal} kcal`);
-    if (!s.average_blood_pressure.systolic) prompt += 'Blood pressure: not measured.\n';
-    if (!s.sleep_summary.sleep_score) prompt += 'Sleep: not measured.\n';
-    // The daily summary is the last measured day, not necessarily today.
-    if (facts.length) prompt += `Daily summary for ${vitalsData.metadata.date}: ${facts.join(', ')}.\n`;
+    if (s.sleep_summary?.sleep_score) facts.push(`sleep score ${s.sleep_summary.sleep_score}/100 over ${(s.sleep_summary.total_sleep_seconds / 3600).toFixed(1)} h`);
+    if (vitalsData.activities?.active_minutes) facts.push(`${vitalsData.activities.active_minutes} active minutes, ${vitalsData.activities.calories_burned_kcal} kcal`);
+    if (!s.average_blood_pressure?.systolic) prompt += 'Blood pressure: not measured.\n';
+    if (!s.sleep_summary?.sleep_score) prompt += 'Sleep: not measured.\n';
+    if (facts.length && vitalsData.metadata?.date) prompt += `Daily summary for ${vitalsData.metadata.date}: ${facts.join(', ')}.\n`;
   }
 
-  if (sessionData && sessionData.summary_insights) {
+  if (sessionData?.summary_insights) {
     const insights = sessionData.summary_insights;
-    if (insights.ai_summary_bullets && insights.ai_summary_bullets.length > 0) {
-      prompt += 'AI analysis: ' + `${insights.ai_summary_bullets.join('. ')}.\n`;
-    }
-    if (insights.alerts && insights.alerts.length > 0) {
-      prompt += 'Alerts: ' + `${insights.alerts.map(a => a.message).join('. ')}.\n`;
-    }
+    if (insights.ai_summary_bullets?.length) prompt += `AI analysis: ${insights.ai_summary_bullets.join('. ')}.\n`;
+    if (insights.alerts?.length) prompt += `Alerts: ${insights.alerts.map(a => a.message).join('. ')}.\n`;
   }
 
-  if (DEMO && alertsData && alertsData.proactive_alerts) {
+  if (DEMO && alertsData?.proactive_alerts) {
     const active = alertsData.proactive_alerts.filter(a => a.call_status !== 'resolved');
-    if (active.length > 0) {
-      prompt += 'Proactive alerts: ' + `${active.map(a => a.alert_text).join('. ')}.\n`;
-    }
+    if (active.length) prompt += `Proactive alerts: ${active.map(a => a.alert_text).join('. ')}.\n`;
   }
 
   return prompt;
 }
 
-// AudioWorklet processor: downsample mic audio to 16kHz PCM16
 const WORKLET_CODE = `
 class DS extends AudioWorkletProcessor {
   constructor(){ super(); this.ratio = sampleRate/16000; this.buf=[]; this.pos=0; }
@@ -276,24 +1504,18 @@ class DS extends AudioWorkletProcessor {
 registerProcessor('ds', DS);`;
 
 async function startAgent() {
-  // Stop any existing playback
   stopAgentPlayback();
-
   try {
     agentMicStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
   } catch (e) {
     statusText.textContent = t('status.micError') + e.message;
     return;
   }
 
-  // Build the English system instruction with health context
   const systemInstruction = buildSystemInstruction();
-
-  // Connect WebSocket to audio agent server
-  agentWs = new WebSocket(AGENT_WS_URL
-    + '?system_instruction=' + encodeURIComponent(systemInstruction));
+  agentWs = new WebSocket(`${AGENT_WS_URL}?system_instruction=${encodeURIComponent(systemInstruction)}`);
   agentWs.binaryType = 'arraybuffer';
   agentWs.onmessage = onAgentMessage;
   agentWs.onclose = () => { if (agentRunning) stopAgent(); };
@@ -308,17 +1530,14 @@ async function startAgent() {
       agentWs.onopen = resolve;
       setTimeout(() => reject(new Error('timeout')), 5000);
     });
-  } catch (e) {
+  } catch (_) {
     statusText.textContent = t('status.connectFail');
     if (agentMicStream) agentMicStream.getTracks().forEach(tr => tr.stop());
     return;
   }
 
-  // Set up AudioWorklet for mic downsampling
   agentAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (agentAudioCtx.state === 'suspended') {
-    await agentAudioCtx.resume();
-  }
+  if (agentAudioCtx.state === 'suspended') await agentAudioCtx.resume();
   const blobURL = URL.createObjectURL(new Blob([WORKLET_CODE], { type: 'application/javascript' }));
   await agentAudioCtx.audioWorklet.addModule(blobURL);
 
@@ -328,8 +1547,6 @@ async function startAgent() {
     if (agentWs && agentWs.readyState === 1) agentWs.send(e.data);
   };
   src.connect(agentWorkletNode);
-
-  // Connect to silent sink to keep processing loop running
   const sink = agentAudioCtx.createGain();
   sink.gain.value = 0;
   agentWorkletNode.connect(sink);
@@ -338,42 +1555,24 @@ async function startAgent() {
   agentRunning = true;
   setConnectionBadge(true);
   setOrbState('listening');
-
-  // Show live transcript box and set placeholder
-  const transBox = document.getElementById('live-transcript');
-  if (transBox) {
-    transBox.style.display = 'flex';
-    transBox.innerHTML = '<span style="opacity: 0.6;"><i class="fa-solid fa-ear-hearing" style="margin-right: 6px;"></i>' + t('transcript.hint') + '</span>';
-  }
 }
 
 function stopAgent() {
   agentRunning = false;
   setOrbState('idle');
   setConnectionBadge(false);
-
   if (agentWorkletNode) agentWorkletNode.disconnect();
   if (agentAudioCtx) agentAudioCtx.close();
   if (agentMicStream) agentMicStream.getTracks().forEach(tr => tr.stop());
   if (agentWs && agentWs.readyState === 1) agentWs.close();
-
   stopAgentPlayback();
   agentWs = agentAudioCtx = agentMicStream = agentWorkletNode = null;
   lastWho = null;
   lastBubble = null;
-
-  // Hide live transcript box
-  const transBox = document.getElementById('live-transcript');
-  if (transBox) {
-    transBox.style.display = 'none';
-    transBox.textContent = '';
-  }
 }
 
 function stopAgentPlayback() {
-  activeSources.forEach(src => {
-    try { src.stop(); } catch (e) { }
-  });
+  activeSources.forEach(src => { try { src.stop(); } catch (_) { /* ignore */ } });
   activeSources = [];
   nextStartTime = 0;
   shouldTransitionToListening = false;
@@ -383,75 +1582,55 @@ function playPCMChunk(base64Audio) {
   if (!agentAudioCtx) return;
   const ctx = agentAudioCtx;
   if (ctx.state === 'suspended') ctx.resume();
-
   try {
     const raw = window.atob(base64Audio);
-    const len = raw.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) bytes[i] = raw.charCodeAt(i);
-
-    const numSamples = len / 2;
-    const f32 = new Float32Array(numSamples);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
     const view = new DataView(bytes.buffer);
-    for (let i = 0; i < numSamples; i++) {
-      f32[i] = view.getInt16(i * 2, true) / 32768.0;
-    }
+    const numSamples = bytes.length / 2;
+    const f32 = new Float32Array(numSamples);
+    for (let i = 0; i < numSamples; i++) f32[i] = view.getInt16(i * 2, true) / 32768.0;
 
     const audioBuf = ctx.createBuffer(1, numSamples, 24000);
     audioBuf.copyToChannel(f32, 0);
-
     const source = ctx.createBufferSource();
     source.buffer = audioBuf;
     source.connect(ctx.destination);
-
     const now = ctx.currentTime;
     if (nextStartTime < now) nextStartTime = now + 0.01;
     source.start(nextStartTime);
     activeSources.push(source);
-
     source.onended = () => {
       activeSources = activeSources.filter(s => s !== source);
-      if (activeSources.length === 0) {
+      if (!activeSources.length) {
         if (shouldTransitionToListening) {
           shouldTransitionToListening = false;
           setOrbState('listening');
         } else if (orb.classList.contains('speaking')) {
-          // Fallback: if all audio finished playing and we are still in speaking state,
-          // go back to listening after a tiny safety delay to allow any late chunks.
           setTimeout(() => {
-            if (activeSources.length === 0 && orb.classList.contains('speaking')) {
-              setOrbState('listening');
-            }
+            if (!activeSources.length && orb.classList.contains('speaking')) setOrbState('listening');
           }, 150);
         }
       }
     };
-
     nextStartTime += audioBuf.duration;
   } catch (err) {
     console.error('Error playing audio chunk:', err);
   }
 }
 
-// Add chat bubble
 function addAgentBubble(text, who) {
   const d = document.createElement('div');
   d.className = `chat-bubble ${who === 'user' ? 'user-bubble' : 'bot-bubble'}`;
-  const icon = who === 'user'
-    ? '<i class="fa-solid fa-user" style="margin-right:6px; opacity:0.7"></i>'
-    : '<i class="fa-solid fa-robot" style="margin-right:6px; color:var(--primary)"></i>';
-  d.innerHTML = `${icon}<span></span>`;
-  d.querySelector('span').textContent = text;
+  d.textContent = text;
   chatArea.appendChild(d);
   chatArea.scrollTop = chatArea.scrollHeight;
   return d;
 }
 
-// Handle streaming text chunks (append to existing bubble or create new)
 function handleTextChunk(text, who) {
   if (lastWho === who && lastBubble) {
-    const span = lastBubble.querySelector('span');
-    span.textContent += text;
+    lastBubble.textContent += text;
     chatArea.scrollTop = chatArea.scrollHeight;
   } else {
     lastBubble = addAgentBubble(text, who);
@@ -459,37 +1638,25 @@ function handleTextChunk(text, who) {
   }
 }
 
-// Set orb visual state
 function setOrbState(s) {
   orb.className = 'mic-orb';
   const transBox = document.getElementById('live-transcript');
-
   if (s === 'listening') {
     orb.classList.add('listening');
-    orb.innerHTML = '<i class="fa-solid fa-microphone"></i>';
     statusText.textContent = t('status.listening');
-
-    // Automatically show/reset the transcript box for the next turn
     if (transBox && agentRunning) {
       transBox.style.display = 'flex';
-      transBox.innerHTML = '<span style="opacity: 0.6;"><i class="fa-solid fa-ear-hearing" style="margin-right: 6px;"></i>' + t('transcript.hint') + '</span>';
+      transBox.textContent = t('transcript.hint');
     }
   } else if (s === 'thinking') {
     orb.classList.add('thinking');
-    orb.innerHTML = '<i class="fa-solid fa-arrows-spin fa-spin"></i>';
     statusText.textContent = t('status.thinking');
   } else if (s === 'speaking') {
     orb.classList.add('speaking');
-    orb.innerHTML = '<i class="fa-solid fa-volume-high"></i>';
     statusText.textContent = t('status.speaking');
-
-    // Hide transcript box when agent is talking
     if (transBox) transBox.style.display = 'none';
   } else {
-    orb.innerHTML = '<i class="fa-solid fa-microphone"></i>';
     statusText.textContent = t('status.idle');
-
-    // Hide and clear transcript box on disconnect/idle
     if (transBox) {
       transBox.style.display = 'none';
       transBox.textContent = '';
@@ -497,1017 +1664,59 @@ function setOrbState(s) {
   }
 }
 
-// Set connection badge
 function setConnectionBadge(connected) {
   const badge = document.getElementById('chat-connection-badge');
   const text = document.getElementById('chat-connection-text');
   if (!badge || !text) return;
-  if (connected) {
-    badge.className = 'chat-connection-badge connected';
-    text.textContent = 'Live';
-  } else {
-    badge.className = 'chat-connection-badge disconnected';
-    text.textContent = 'Offline';
-  }
+  badge.className = `chat-connection-badge ${connected ? 'connected' : 'disconnected'}`;
+  text.textContent = connected ? 'Live' : 'Offline';
 }
 
-// Handle messages from audio agent WebSocket
 function onAgentMessage(ev) {
   const m = JSON.parse(ev.data);
-
+  const transBox = document.getElementById('live-transcript');
   if (m.type === 'state') {
-    if (m.value === 'listening') {
-      if (activeSources.length > 0) {
-        shouldTransitionToListening = true;
-      } else {
-        setOrbState('listening');
-      }
-    } else {
-      setOrbState(m.value);
-    }
+    if (m.value === 'listening' && activeSources.length > 0) shouldTransitionToListening = true;
+    else setOrbState(m.value);
   } else if (m.type === 'user') {
     addAgentBubble(m.text, 'user');
-    lastWho = null;
-    lastBubble = null;
+    lastWho = lastBubble = null;
   } else if (m.type === 'bot') {
     addAgentBubble(m.text, 'bot');
-    lastWho = null;
-    lastBubble = null;
+    lastWho = lastBubble = null;
   } else if (m.type === 'user_chunk') {
     handleTextChunk(m.text, 'user');
     setOrbState('listening');
     shouldTransitionToListening = false;
-
-    // Update live transcript box
-    const transBox = document.getElementById('live-transcript');
     if (transBox) {
       transBox.style.display = 'flex';
-      transBox.innerHTML = `<span style="font-weight: 600; color: var(--primary-light);"><i class="fa-solid fa-microphone" style="margin-right: 6px; color: var(--success)"></i>${t('transcript.you')}</span> <span style="margin-left: 5px;">"${m.text}"</span>`;
+      transBox.textContent = `${t('transcript.you')} "${m.text}"`;
     }
   } else if (m.type === 'bot_chunk') {
     handleTextChunk(m.text, 'bot');
     setOrbState('speaking');
-
-    // Hide live transcript box when agent starts speaking
-    const transBox = document.getElementById('live-transcript');
     if (transBox) transBox.style.display = 'none';
   } else if (m.type === 'interrupt') {
     stopAgentPlayback();
-    lastWho = null;
-    lastBubble = null;
+    lastWho = lastBubble = null;
     setOrbState('listening');
-
-    // Hide live transcript box on interrupt
-    const transBox = document.getElementById('live-transcript');
-    if (transBox) transBox.style.display = 'none';
   } else if (m.type === 'audio') {
-    // Full audio response (non-realtime mode)
     stopAgentPlayback();
-    const player = new Audio(`data:${m.mime};base64,${m.data}`);
-    player.play().catch(e => {
-      console.warn('Audio playback error:', e);
+    new Audio(`data:${m.mime};base64,${m.data}`).play().catch(e => {
       statusText.textContent = t('status.audioFail') + e.message;
     });
   } else if (m.type === 'audio_chunk') {
-    // Realtime PCM audio chunk from Gemini Live
     playPCMChunk(m.data);
     setOrbState('speaking');
-
-    // Hide live transcript box when agent starts speaking
-    const transBox = document.getElementById('live-transcript');
-    if (transBox) transBox.style.display = 'none';
   } else if (m.type === 'error') {
-    addAgentBubble('Lỗi: ' + m.text, 'bot');
+    addAgentBubble(`Error: ${m.text}`, 'bot');
     setOrbState('idle');
-
-    // Hide live transcript box on error
-    const transBox = document.getElementById('live-transcript');
-    if (transBox) transBox.style.display = 'none';
   }
 }
 
-// Clear chat history and reset WebSocket
 function clearAgentHistory() {
   stopAgentPlayback();
-  if (agentWs && agentWs.readyState === 1) {
-    agentWs.send('reset');
-  }
-  chatArea.innerHTML = '<div class="meta-info"><i class="fa-solid fa-clock-rotate-left" style="margin-right:6px"></i> ' + t('chat.cleared') + '</div>';
-  lastWho = null;
-  lastBubble = null;
-}
-
-// ========== Render Profile ==========
-function renderProfile() {
-  if (!profileData) return;
-  const d = profileData.demographics;
-  const genderText = d.gender === 'male' ? t('gender.male') : d.gender === 'female' ? t('gender.female') : t('gender.other');
-  document.getElementById('profile-name').textContent = `User ${profileData.metadata.user_id.split('-').pop()}`;
-  document.getElementById('profile-meta').textContent = `${d.age} tuổi · ${genderText} · ${d.height_cm}cm / ${d.weight_kg}kg`;
-  document.getElementById('stat-bmi').textContent = d.calculated_metrics.bmi.toFixed(1);
-  document.getElementById('stat-bmr').textContent = `${d.calculated_metrics.bmr_kcal} kcal`;
-  document.getElementById('stat-maxhr').textContent = `${profileData.physiological_baselines.max_heart_rate} bpm`;
-  const bp = profileData.physiological_baselines.blood_pressure_baseline;
-  document.getElementById('stat-bp').textContent = `${bp.systolic}/${bp.diastolic}`;
-}
-
-// ========== Render Overview ==========
-function renderOverview() {
-  if (!vitalsData || !sessionData) return;
-
-  // Quick stats
-  const hrLog = vitalsData.heart_rate_log;
-  const latestHR = hrLog[hrLog.length - 1].bpm;
-  document.getElementById('ov-hr').textContent = latestHR;
-
-  const bp = vitalsData.daily_summary.average_blood_pressure;
-  document.getElementById('ov-bp').textContent = bp.systolic ? `${bp.systolic}/${bp.diastolic}` : '--';
-
-  document.getElementById('ov-spo2').textContent = vitalsData.daily_summary.average_blood_oxygen_pct;
-  document.getElementById('ov-sleep').textContent = vitalsData.daily_summary.sleep_summary.sleep_score;
-
-  // HR Daily Chart
-  renderHRDailyChart();
-
-  // Activity Doughnut
-  renderActivityChart();
-
-  // AI Insights
-  renderInsights();
-}
-
-// ========== Chart: HR Daily ==========
-function renderHRDailyChart() {
-  const ctx = document.getElementById('chart-hr-daily').getContext('2d');
-  const hrLog = vitalsData.heart_rate_log;
-  const labels = hrLog.map(d => {
-    const t = new Date(d.timestamp);
-    return `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`;
-  });
-  const data = hrLog.map(d => d.bpm);
-
-  new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels,
-      datasets: [{
-        label: 'BPM',
-        data,
-        borderColor: '#f87171',
-        backgroundColor: (ctx) => {
-          const gradient = ctx.chart.ctx.createLinearGradient(0, 0, 0, ctx.chart.height);
-          gradient.addColorStop(0, 'rgba(248, 113, 113, 0.3)');
-          gradient.addColorStop(1, 'rgba(248, 113, 113, 0)');
-          return gradient;
-        },
-        fill: true,
-        tension: 0.4,
-        borderWidth: 2,
-        pointRadius: 0,
-        pointHoverRadius: 6,
-        pointHoverBackgroundColor: '#f87171',
-        pointHoverBorderColor: '#fff',
-        pointHoverBorderWidth: 2
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: 'rgba(15, 20, 35, 0.95)',
-          titleColor: '#f3f4f6',
-          bodyColor: '#9ca3af',
-          borderColor: 'rgba(255, 255, 255, 0.1)',
-          borderWidth: 1,
-          padding: 12,
-          cornerRadius: 8,
-          titleFont: { family: 'Plus Jakarta Sans', weight: '600' },
-          bodyFont: { family: 'Plus Jakarta Sans' }
-        }
-      },
-      scales: {
-        x: {
-          grid: { color: 'rgba(255, 255, 255, 0.04)', drawBorder: false },
-          ticks: { color: '#6b7280', font: { size: 10, family: 'Plus Jakarta Sans' }, maxTicksLimit: 12 }
-        },
-        y: {
-          grid: { color: 'rgba(255, 255, 255, 0.04)', drawBorder: false },
-          ticks: { color: '#6b7280', font: { size: 10, family: 'Plus Jakarta Sans' } },
-          min: 40,
-          suggestedMax: 100
-        }
-      }
-    }
-  });
-}
-
-// ========== Chart: Activity Doughnut ==========
-function renderActivityChart() {
-  const ctx = document.getElementById('chart-activity').getContext('2d');
-  const a = vitalsData.activities;
-  const goalMinutes = 60;
-  const goalCal = 2500;
-
-  new Chart(ctx, {
-    type: 'doughnut',
-    data: {
-      labels: [t('act.activeMin'), t('act.cal')],
-      datasets: [{
-        data: [
-          Math.min((a.active_minutes / goalMinutes) * 100, 100),
-          Math.min((a.calories_burned_kcal / goalCal) * 100, 100)
-        ],
-        backgroundColor: ['#10b981', '#f59e0b'],
-        borderWidth: 0,
-        borderRadius: 6,
-        spacing: 4
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      cutout: '70%',
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: 'rgba(15, 20, 35, 0.95)',
-          titleColor: '#f3f4f6',
-          bodyColor: '#9ca3af',
-          borderColor: 'rgba(255, 255, 255, 0.1)',
-          borderWidth: 1,
-          padding: 12,
-          cornerRadius: 8,
-          callbacks: {
-            label: (ctx) => `${ctx.label}: ${ctx.raw.toFixed(0)}%`
-          }
-        }
-      }
-    }
-  });
-
-  // Activity stats below chart
-  const statsEl = document.getElementById('activity-stats');
-  statsEl.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <span style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:#10b981;display:inline-block"></span> ${t('act.activeMin')}</span>
-      <span style="font-weight:700">${a.active_minutes} / ${goalMinutes}</span>
-    </div>
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <span style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:#f59e0b;display:inline-block"></span> ${t('act.cal')}</span>
-      <span style="font-weight:700">${a.calories_burned_kcal.toLocaleString()} / ${goalCal.toLocaleString()}</span>
-    </div>
-  `;
-}
-
-// ========== AI Insights ==========
-function renderInsights() {
-  const list = document.getElementById('insight-list');
-  if (!sessionData) return;
-  sessionData.summary_insights.ai_summary_bullets.forEach(text => {
-    const li = document.createElement('li');
-    li.innerHTML = `<i class="fa-solid fa-sparkles"></i><span>${text}</span>`;
-    list.appendChild(li);
-  });
-}
-
-// ========== Render Sleep Panel ==========
-function renderSleep() {
-  document.getElementById('chart-eeg')._rendered = true;
-
-  // EEG Chart
-  const ctx = document.getElementById('chart-eeg').getContext('2d');
-  const eeg = sessionData.eeg_series;
-  const labels = eeg.map(d => d.timestamp);
-
-  const makeDataset = (label, key, color) => ({
-    label,
-    data: eeg.map(d => d[key]),
-    borderColor: color,
-    backgroundColor: 'transparent',
-    tension: 0.4,
-    borderWidth: 2,
-    pointRadius: 3,
-    pointBackgroundColor: color,
-    pointHoverRadius: 6
-  });
-
-  new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels,
-      datasets: [
-        makeDataset('Alpha', 'alpha', '#10b981'),
-        makeDataset('Beta', 'beta', '#f59e0b'),
-        makeDataset('Theta', 'theta', '#6366f1'),
-        makeDataset('Delta', 'delta', '#8b5cf6')
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: {
-          labels: {
-            color: '#9ca3af',
-            font: { family: 'Plus Jakarta Sans', size: 11 },
-            usePointStyle: true,
-            pointStyle: 'circle',
-            padding: 16
-          }
-        },
-        tooltip: {
-          backgroundColor: 'rgba(15, 20, 35, 0.95)',
-          titleColor: '#f3f4f6',
-          bodyColor: '#9ca3af',
-          borderColor: 'rgba(255, 255, 255, 0.1)',
-          borderWidth: 1,
-          padding: 12,
-          cornerRadius: 8
-        }
-      },
-      scales: {
-        x: {
-          grid: { color: 'rgba(255, 255, 255, 0.04)', drawBorder: false },
-          ticks: { color: '#6b7280', font: { size: 10, family: 'Plus Jakarta Sans' } }
-        },
-        y: {
-          grid: { color: 'rgba(255, 255, 255, 0.04)', drawBorder: false },
-          ticks: { color: '#6b7280', font: { size: 10, family: 'Plus Jakarta Sans' } },
-          min: 0,
-          max: 0.7
-        }
-      }
-    }
-  });
-
-  // Sleep Distribution Doughnut
-  const distCtx = document.getElementById('chart-sleep-dist').getContext('2d');
-  const dist = sessionData.cognitive_states.state_distribution;
-
-  new Chart(distCtx, {
-    type: 'doughnut',
-    data: {
-      labels: Object.keys(dist),
-      datasets: [{
-        data: Object.values(dist).map(v => (v * 100).toFixed(1)),
-        backgroundColor: ['#ef4444', '#3b82f6', '#6366f1', '#8b5cf6'],
-        borderWidth: 0,
-        borderRadius: 6,
-        spacing: 4
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      cutout: '65%',
-      plugins: {
-        legend: {
-          position: 'bottom',
-          labels: {
-            color: '#9ca3af',
-            font: { family: 'Plus Jakarta Sans', size: 11 },
-            usePointStyle: true,
-            pointStyle: 'circle',
-            padding: 12
-          }
-        },
-        tooltip: {
-          backgroundColor: 'rgba(15, 20, 35, 0.95)',
-          callbacks: { label: (c) => `${c.label}: ${c.raw}%` }
-        }
-      }
-    }
-  });
-
-  // Sleep Timeline
-  renderHypnogram();
-
-  // Sleep Vitals Chart
-  renderSleepVitals();
-}
-
-// ========== Sleep Hypnogram ==========
-function renderHypnogram() {
-  const canvas = document.getElementById('canvas-hypnogram');
-  const wrapper = document.getElementById('hypnogram-wrapper');
-  const dpr = window.devicePixelRatio || 1;
-
-  // Size canvas to wrapper
-  const rect = canvas.getBoundingClientRect();
-  canvas.width = rect.width * dpr;
-  canvas.height = rect.height * dpr;
-  canvas.style.width = rect.width + 'px';
-  canvas.style.height = rect.height + 'px';
-
-  const ctx = canvas.getContext('2d');
-  ctx.scale(dpr, dpr);
-
-  const W = rect.width;
-  const H = rect.height;
-  const padTop = 16;
-  const padBottom = 32; // room for time labels
-  const padLeft = 4;
-  const padRight = 12;
-  const chartW = W - padLeft - padRight;
-  const chartH = H - padTop - padBottom;
-
-  const blocks = sessionData.cognitive_states.state_blocks;
-  if (!blocks.length) return; // real sessions have no sleep staging yet
-  const totalDuration = blocks.reduce((s, b) => s + b.duration_seconds, 0);
-
-  // Map states to Y levels: Awake=0, REM=1, Light=2, Deep=3
-  const stateLevel = { 'Awake': 0, 'REM': 1, 'Light': 2, 'Deep': 3 };
-  const stateColors = {
-    'Awake': '#fb923c',  // orange
-    'REM': '#a78bfa',  // purple
-    'Light': '#60a5fa',  // blue
-    'Deep': '#6366f1'   // indigo
-  };
-  const stateFillColors = {
-    'Awake': 'rgba(251, 146, 60, 0.25)',
-    'REM': 'rgba(167, 139, 250, 0.35)',
-    'Light': 'rgba(96, 165, 250, 0.30)',
-    'Deep': 'rgba(99, 102, 241, 0.45)'
-  };
-
-  const levelCount = 4;
-  const levelH = chartH / (levelCount - 1); // height per level step
-
-  function yForLevel(level) {
-    return padTop + level * levelH;
-  }
-
-  function xForTime(elapsedSec) {
-    return padLeft + (elapsedSec / totalDuration) * chartW;
-  }
-
-  // Draw horizontal grid lines (one per level)
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < levelCount; i++) {
-    const y = yForLevel(i);
-    ctx.beginPath();
-    ctx.moveTo(padLeft, y);
-    ctx.lineTo(W - padRight, y);
-    ctx.stroke();
-  }
-
-  // Build step points: each block has a start-x/y and end-x/y (horizontal flat)
-  let elapsed = 0;
-  const steps = []; // { x1, x2, y, state }
-
-  blocks.forEach(block => {
-    const level = stateLevel[block.state] ?? 2;
-    const x1 = xForTime(elapsed);
-    const x2 = xForTime(elapsed + block.duration_seconds);
-    const y = yForLevel(level);
-    steps.push({ x1, x2, y, state: block.state });
-    elapsed += block.duration_seconds;
-  });
-
-  const bottomY = yForLevel(3) + 4;
-  const R = 8; // corner radius for softened transitions
-
-  // Helper: trace the step path with rounded corners using arcTo
-  function traceStepPath(c) {
-    c.moveTo(steps[0].x1, steps[0].y);
-    for (let i = 0; i < steps.length; i++) {
-      const s = steps[i];
-      if (i === 0) {
-        // First block: just go horizontal
-        c.lineTo(s.x2, s.y);
-      } else {
-        const prev = steps[i - 1];
-        // Vertical transition from prev.y to s.y at x = s.x1, then horizontal
-        // Use arcTo for rounded corner at top and bottom of the vertical
-        c.arcTo(s.x1, prev.y, s.x1, s.y, R);
-        c.arcTo(s.x1, s.y, s.x2, s.y, R);
-        c.lineTo(s.x2, s.y);
-      }
-    }
-  }
-
-  // 1. Draw per-segment colored fills under the step line
-  elapsed = 0;
-  steps.forEach(s => {
-    const segGrad = ctx.createLinearGradient(0, s.y, 0, bottomY);
-    segGrad.addColorStop(0, stateFillColors[s.state] || 'rgba(255,255,255,0.03)');
-    segGrad.addColorStop(1, 'transparent');
-
-    ctx.fillStyle = segGrad;
-    ctx.globalAlpha = 0.5;
-    ctx.beginPath();
-    ctx.moveTo(s.x1, s.y);
-    ctx.lineTo(s.x2, s.y);
-    ctx.lineTo(s.x2, bottomY);
-    ctx.lineTo(s.x1, bottomY);
-    ctx.closePath();
-    ctx.fill();
-    ctx.globalAlpha = 1.0;
-  });
-
-  // 2. Draw unified gradient fill under the entire step path
-  const fillGrad = ctx.createLinearGradient(0, padTop, 0, bottomY);
-  fillGrad.addColorStop(0, 'rgba(99, 102, 241, 0.20)');
-  fillGrad.addColorStop(0.5, 'rgba(96, 165, 250, 0.12)');
-  fillGrad.addColorStop(1, 'rgba(99, 102, 241, 0.0)');
-
-  ctx.fillStyle = fillGrad;
-  ctx.beginPath();
-  traceStepPath(ctx);
-  // Close down to bottom
-  const lastStep = steps[steps.length - 1];
-  ctx.lineTo(lastStep.x2, bottomY);
-  ctx.lineTo(steps[0].x1, bottomY);
-  ctx.closePath();
-  ctx.fill();
-
-  // 3. Draw glow line (wider, transparent — behind the main line)
-  ctx.lineWidth = 10;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  ctx.globalAlpha = 0.12;
-
-  // Draw glow per segment for color
-  for (let i = 0; i < steps.length; i++) {
-    const s = steps[i];
-    ctx.strokeStyle = stateColors[s.state] || '#60a5fa';
-
-    if (i === 0) {
-      ctx.beginPath();
-      ctx.moveTo(s.x1, s.y);
-      ctx.lineTo(s.x2, s.y);
-      ctx.stroke();
-    } else {
-      const prev = steps[i - 1];
-      // Transition glow
-      ctx.beginPath();
-      ctx.moveTo(prev.x2, prev.y);
-      ctx.arcTo(s.x1, prev.y, s.x1, s.y, R);
-      ctx.arcTo(s.x1, s.y, s.x2, s.y, R);
-      ctx.lineTo(s.x2, s.y);
-      ctx.stroke();
-    }
-  }
-  ctx.globalAlpha = 1.0;
-
-  // 4. Draw the main step line as one continuous path with rounded corners
-  ctx.lineWidth = 2.5;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // Build corner points: each transition has 2 corners
-  // We draw: start → flat → arcTo(end corner) → arcTo(start of next) → flat → ...
-  for (let i = 0; i < steps.length; i++) {
-    const s = steps[i];
-    const next = steps[i + 1];
-    ctx.strokeStyle = stateColors[s.state] || '#60a5fa';
-    ctx.beginPath();
-
-    if (i === 0) {
-      ctx.moveTo(s.x1, s.y);
-    } else {
-      // Start from slightly before to overlap with previous transition
-      ctx.moveTo(s.x1, s.y);
-    }
-
-    if (next) {
-      // Draw horizontal up to the end, then round into the vertical
-      ctx.arcTo(s.x2, s.y, s.x2, next.y, R);
-      ctx.arcTo(s.x2, next.y, next.x2, next.y, R);
-    } else {
-      // Last block: just draw to the end
-      ctx.lineTo(s.x2, s.y);
-    }
-    ctx.stroke();
-  }
-
-  // Draw awakening markers (orange bars at top for Awake blocks)
-  blocks.forEach(block => {
-    if (block.state === 'Awake') {
-      let blockStart = 0;
-      for (const b of blocks) {
-        if (b === block) break;
-        blockStart += b.duration_seconds;
-      }
-      const x1 = xForTime(blockStart);
-      const x2 = xForTime(blockStart + block.duration_seconds);
-      const barW = Math.max(x2 - x1, 3);
-
-      // Orange bar markers
-      ctx.fillStyle = '#fb923c';
-      ctx.fillRect(x1, padTop - 8, barW, 6);
-
-      // Glow effect
-      ctx.shadowColor = 'rgba(251, 146, 60, 0.5)';
-      ctx.shadowBlur = 6;
-      ctx.fillRect(x1, padTop - 8, barW, 6);
-      ctx.shadowBlur = 0;
-    }
-  });
-
-  // Draw time labels on X axis
-  ctx.fillStyle = '#6b7280';
-  ctx.font = '10px "Plus Jakarta Sans", sans-serif';
-  ctx.textAlign = 'center';
-
-  const startTime = new Date(blocks[0].start_time);
-  const endTime = new Date(blocks[blocks.length - 1].end_time);
-  const totalMs = endTime - startTime;
-
-  // Show ~5 time labels
-  const labelCount = 5;
-  for (let i = 0; i <= labelCount; i++) {
-    const frac = i / labelCount;
-    const x = padLeft + frac * chartW;
-    const time = new Date(startTime.getTime() + frac * totalMs);
-    const h = time.getHours();
-    const m = time.getMinutes();
-    const label = `${h}:${String(m).padStart(2, '0')}`;
-    ctx.fillText(label, x, H - 6);
-  }
-
-  // Draw small tick marks
-  for (let i = 0; i <= labelCount; i++) {
-    const x = padLeft + (i / labelCount) * chartW;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x, yForLevel(3) + 2);
-    ctx.lineTo(x, yForLevel(3) + 6);
-    ctx.stroke();
-  }
-
-  // Render summary below
-  renderHypnogramSummary();
-}
-
-function renderHypnogramSummary() {
-  const container = document.getElementById('hypnogram-summary');
-  const dist = sessionData.cognitive_states.state_distribution;
-  const totalSec = sessionData.metadata.duration_seconds;
-
-  const stageConfig = [
-    { key: 'Awake', label: t('hyp.awake'), cssClass: 'awake' },
-    { key: 'REM', label: 'REM', cssClass: 'rem' },
-    { key: 'Light', label: t('hyp.light'), cssClass: 'light' },
-    { key: 'Deep', label: t('hyp.deep'), cssClass: 'deep' }
-  ];
-
-  stageConfig.forEach(s => {
-    const pct = dist[s.key] || 0;
-    const minutes = Math.round(pct * totalSec / 60);
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    const timeStr = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
-
-    const el = document.createElement('div');
-    el.className = 'hyp-summary-item';
-    el.innerHTML = `
-      <div class="hyp-summary-dot ${s.cssClass}"></div>
-      <div class="hyp-summary-text">
-        <span class="hyp-summary-label">${s.label}</span>
-        <span class="hyp-summary-value">${timeStr} <span style="font-size:11px;font-weight:500;color:var(--text-muted)">(${(pct * 100).toFixed(0)}%)</span></span>
-      </div>
-    `;
-    container.appendChild(el);
-  });
-}
-
-function renderSleepVitals() {
-  const ctx = document.getElementById('chart-sleep-vitals').getContext('2d');
-  const vs = sessionData.vitals_series;
-
-  new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: vs.map(d => d.timestamp),
-      datasets: [
-        {
-          label: 'Heart Rate (bpm)',
-          data: vs.map(d => d.heart_rate),
-          borderColor: '#f87171',
-          backgroundColor: 'transparent',
-          tension: 0.4,
-          borderWidth: 2,
-          pointRadius: 3,
-          pointBackgroundColor: '#f87171',
-          yAxisID: 'y'
-        },
-        {
-          label: 'HRV (ms)',
-          data: vs.map(d => d.hrv),
-          borderColor: '#60a5fa',
-          backgroundColor: 'transparent',
-          tension: 0.4,
-          borderWidth: 2,
-          pointRadius: 3,
-          pointBackgroundColor: '#60a5fa',
-          yAxisID: 'y1'
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: {
-          labels: {
-            color: '#9ca3af',
-            font: { family: 'Plus Jakarta Sans', size: 11 },
-            usePointStyle: true,
-            pointStyle: 'circle',
-            padding: 16
-          }
-        },
-        tooltip: {
-          backgroundColor: 'rgba(15, 20, 35, 0.95)',
-          titleColor: '#f3f4f6',
-          bodyColor: '#9ca3af',
-          borderColor: 'rgba(255, 255, 255, 0.1)',
-          borderWidth: 1
-        }
-      },
-      scales: {
-        x: {
-          grid: { color: 'rgba(255, 255, 255, 0.04)', drawBorder: false },
-          ticks: { color: '#6b7280', font: { size: 10, family: 'Plus Jakarta Sans' } }
-        },
-        y: {
-          type: 'linear',
-          position: 'left',
-          grid: { color: 'rgba(255, 255, 255, 0.04)', drawBorder: false },
-          ticks: { color: '#f87171', font: { size: 10, family: 'Plus Jakarta Sans' } },
-          title: { display: true, text: 'HR (bpm)', color: '#f87171', font: { size: 11 } }
-        },
-        y1: {
-          type: 'linear',
-          position: 'right',
-          grid: { drawOnChartArea: false },
-          ticks: { color: '#60a5fa', font: { size: 10, family: 'Plus Jakarta Sans' } },
-          title: { display: true, text: 'HRV (ms)', color: '#60a5fa', font: { size: 11 } }
-        }
-      }
-    }
-  });
-}
-
-// ========== Render Vitals Panel ==========
-function renderVitals() {
-  document.getElementById('chart-spo2')._rendered = true;
-
-  // Quick stats
-  document.getElementById('vt-rhr').textContent = vitalsData.daily_summary.resting_heart_rate_bpm;
-  // shortcut: H303 RR repeats at a fixed 2 Hz, so session hrv_ms is not a real HRV (04_Data/gateway/session.py);
-  // show it again once beat-to-beat RR or PPG HRV exists.
-  document.getElementById('vt-hrv').textContent = '--';
-  document.getElementById('vt-active').textContent = vitalsData.activities.active_minutes;
-  document.getElementById('vt-cal').textContent = vitalsData.activities.calories_burned_kcal.toLocaleString();
-
-  // HR Zones
-  renderHRZones();
-
-  // SpO2 Chart
-  renderSpO2Chart();
-
-  // Workouts
-  renderWorkouts();
-}
-
-function renderHRZones() {
-  const zones = profileData.physiological_baselines.target_heart_rate_zones;
-  const maxHR = profileData.physiological_baselines.max_heart_rate;
-  const container = document.getElementById('hr-zones');
-
-  const zoneConfig = [
-    { key: 'warm_up', label: t('zone.warmUp'), color: '#60a5fa' },
-    { key: 'fat_burn', label: t('zone.fatBurn'), color: '#10b981' },
-    { key: 'aerobic', label: 'Aerobic', color: '#f59e0b' },
-    { key: 'anaerobic', label: 'Anaerobic', color: '#ef4444' }
-  ];
-
-  zoneConfig.forEach(z => {
-    const zone = zones[z.key];
-    const pct = ((zone.max - zone.min) / maxHR) * 100 * 2.5; // scale up for visual
-    const row = document.createElement('div');
-    row.className = 'hr-zone-row';
-    row.innerHTML = `
-      <span class="hr-zone-label" style="color:${z.color}">${z.label}</span>
-      <div class="hr-zone-bar-wrap">
-        <div class="hr-zone-bar" style="width: 0%; background: linear-gradient(90deg, ${z.color}, ${z.color}88)"
-             data-target-width="${Math.min(pct, 95)}%"></div>
-      </div>
-      <span class="hr-zone-range">${zone.min} – ${zone.max} bpm</span>
-    `;
-    container.appendChild(row);
-  });
-
-  // Animate bars
-  setTimeout(() => {
-    container.querySelectorAll('.hr-zone-bar').forEach(bar => {
-      bar.style.width = bar.dataset.targetWidth;
-    });
-  }, 100);
-}
-
-function renderSpO2Chart() {
-  const ctx = document.getElementById('chart-spo2').getContext('2d');
-  const log = vitalsData.blood_oxygen_log;
-
-  new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: log.map(d => {
-        const t = new Date(d.timestamp);
-        return `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`;
-      }),
-      datasets: [{
-        label: 'SpO₂ (%)',
-        data: log.map(d => d.spo2_pct),
-        borderColor: '#60a5fa',
-        backgroundColor: (ctx) => {
-          const gradient = ctx.chart.ctx.createLinearGradient(0, 0, 0, ctx.chart.height);
-          gradient.addColorStop(0, 'rgba(96, 165, 250, 0.25)');
-          gradient.addColorStop(1, 'rgba(96, 165, 250, 0)');
-          return gradient;
-        },
-        fill: true,
-        tension: 0.4,
-        borderWidth: 2,
-        pointRadius: 5,
-        pointBackgroundColor: '#60a5fa',
-        pointBorderColor: '#fff',
-        pointBorderWidth: 2,
-        pointHoverRadius: 8
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: 'rgba(15, 20, 35, 0.95)',
-          titleColor: '#f3f4f6',
-          bodyColor: '#9ca3af'
-        }
-      },
-      scales: {
-        x: {
-          grid: { color: 'rgba(255, 255, 255, 0.04)', drawBorder: false },
-          ticks: { color: '#6b7280', font: { size: 10, family: 'Plus Jakarta Sans' } }
-        },
-        y: {
-          grid: { color: 'rgba(255, 255, 255, 0.04)', drawBorder: false },
-          ticks: { color: '#6b7280', font: { size: 10, family: 'Plus Jakarta Sans' } },
-          min: 90,
-          max: 100
-        }
-      }
-    }
-  });
-}
-
-function renderWorkouts() {
-  const container = document.getElementById('workout-list');
-  const workouts = vitalsData.workout_sessions;
-
-  const typeIcons = {
-    'Running': 'fa-person-running',
-    'Yoga': 'fa-spa',
-    'Swimming': 'fa-person-swimming',
-    'Cycling': 'fa-bicycle'
-  };
-
-  workouts.forEach(w => {
-    const start = new Date(w.timestamp_start);
-    const end = new Date(w.timestamp_end);
-    const timeStr = `${start.getHours()}:${String(start.getMinutes()).padStart(2, '0')} – ${end.getHours()}:${String(end.getMinutes()).padStart(2, '0')}`;
-    const durationMin = Math.round(w.duration_seconds / 60);
-
-    const el = document.createElement('div');
-    el.className = 'workout-item';
-    el.innerHTML = `
-      <div class="workout-icon">
-        <i class="fa-solid ${typeIcons[w.type] || 'fa-dumbbell'}"></i>
-      </div>
-      <div class="workout-details">
-        <div class="workout-name">${w.type}</div>
-        <div class="workout-time">${timeStr} · ${durationMin} ${t('unit.min')}</div>
-      </div>
-      <div class="workout-stats">
-        <div class="workout-stat">
-          <span class="workout-stat-val" style="color: #f87171">${w.average_heart_rate}</span>
-          <span class="workout-stat-label">Avg HR</span>
-        </div>
-        <div class="workout-stat">
-          <span class="workout-stat-val" style="color: #ef4444">${w.max_heart_rate}</span>
-          <span class="workout-stat-label">Max HR</span>
-        </div>
-        <div class="workout-stat">
-          <span class="workout-stat-val" style="color: #f59e0b">${w.calories_burned_kcal}</span>
-          <span class="workout-stat-label">kcal</span>
-        </div>
-      </div>
-    `;
-    container.appendChild(el);
-  });
-}
-
-// ========== Render Alerts Panel ==========
-function renderAlerts() {
-  document.getElementById('alerts-container')._rendered = true;
-
-  // Proactive Alerts
-  const container = document.getElementById('alerts-container');
-  const allAlerts = [
-    ...sessionData.summary_insights.alerts.map(a => ({ ...a, timestamp: sessionData.metadata.timestamp_start, source: 'session' })),
-    ...alertsData.proactive_alerts.map(a => ({
-      type: a.vital_type,
-      severity: a.value >= a.threshold ? 'warning' : 'info',
-      message: a.alert_text,
-      timestamp: a.timestamp,
-      call_status: a.call_status,
-      source: 'proactive'
-    }))
-  ];
-
-  const severityIcons = {
-    info: 'fa-circle-info',
-    warning: 'fa-triangle-exclamation',
-    critical: 'fa-circle-exclamation'
-  };
-
-  allAlerts.forEach((alert, i) => {
-    const el = document.createElement('div');
-    el.className = `alert-item severity-${alert.severity}`;
-    el.style.animationDelay = `${i * 0.1}s`;
-    el.innerHTML = `
-      <div class="alert-icon">
-        <i class="fa-solid ${severityIcons[alert.severity] || 'fa-circle-info'}"></i>
-      </div>
-      <div class="alert-body">
-        <div class="alert-title">${alert.type.replace(/_/g, ' ').toUpperCase()}</div>
-        <div class="alert-message">${alert.message}</div>
-        <div class="alert-meta">
-          <span><i class="fa-solid fa-clock" style="margin-right:4px"></i>${new Date(alert.timestamp).toLocaleTimeString('en-US')}</span>
-          ${alert.call_status ? `<span class="alert-status-tag ${alert.call_status}">${alert.call_status}</span>` : ''}
-        </div>
-      </div>
-    `;
-    container.appendChild(el);
-  });
-
-  // Health Logs
-  const logsContainer = document.getElementById('health-logs');
-  const categoryIcons = {
-    exercise: 'fa-person-running',
-    diet: 'fa-utensils',
-    symptom: 'fa-stethoscope',
-    medication: 'fa-pills',
-    sleep_comment: 'fa-moon'
-  };
-
-  alertsData.voice_health_logs.forEach(log => {
-    const el = document.createElement('div');
-    el.className = 'health-log-item';
-    el.innerHTML = `
-      <i class="fa-solid ${categoryIcons[log.category] || 'fa-clipboard'}"></i>
-      <span class="health-log-category">${log.category}</span>
-      <span class="health-log-text">${log.raw_statement}</span>
-    `;
-    logsContainer.appendChild(el);
-  });
-}
-
-// ========== Number Animation ==========
-function animateNumbers() {
-  const statValues = document.querySelectorAll('.stat-value');
-  statValues.forEach(el => {
-    const finalText = el.textContent;
-    if (finalText === '—' || !finalText) return;
-
-    // Check if it's a fraction like "120/78"
-    if (finalText.includes('/')) return;
-
-    const finalNum = parseFloat(finalText.replace(/,/g, ''));
-    if (isNaN(finalNum)) return;
-
-    let current = 0;
-    const increment = finalNum / 30;
-    const timer = setInterval(() => {
-      current += increment;
-      if (current >= finalNum) {
-        el.textContent = finalText;
-        clearInterval(timer);
-      } else {
-        el.textContent = Math.round(current);
-      }
-    }, 30);
-  });
+  if (agentWs && agentWs.readyState === 1) agentWs.send('reset');
+  chatArea.innerHTML = `<div class="meta-info"><p>${esc(t('chat.cleared'))}</p></div>`;
+  lastWho = lastBubble = null;
 }
