@@ -1,7 +1,418 @@
 /* ==========================================================================
    Health Hub — app.js
-   Clinical Telemetry Dashboard + Voice Agent (AWS live & Demo modes)
+   Clinical Telemetry Dashboard + Voice Agent (Bilingual VI / EN)
    ========================================================================== */
+
+// ========== I18N Dictionary (default: vi) ==========
+const I18N = {
+  vi: {
+    pageTitle: 'Health Hub — Theo dõi Tín hiệu Sinh lý',
+    'brand.sub': 'Theo dõi Sinh lý',
+    'nav.label': 'Không gian làm việc',
+    'nav.overview': 'Tổng quan',
+    'nav.sleep': 'EEG & Giấc ngủ',
+    'nav.vitals': 'Sinh hiệu',
+    'nav.alerts': 'Cảnh báo',
+    'sensors.label': 'Cảm biến kết nối',
+    'sensor.muse2Desc': 'EEG 256 Hz · PPG',
+    'sensor.h303Desc': 'Nhịp tim ECG',
+    'sensor.yx110Desc': 'SpO₂ · Mạch (spot)',
+    'sensor.idle': 'Chờ',
+    'sensor.recorded': 'Đã ghi',
+    'sensor.sample': 'Mẫu',
+    'profile.label': 'Hồ sơ người đo',
+    'profile.maxhr': 'HR tối đa',
+    'profile.bpRef': 'HA tham chiếu',
+    'profile.subject': 'Đối tượng {id}',
+    'profile.ageUnit': 'tuổi',
+    'gender.male': 'Nam',
+    'gender.female': 'Nữ',
+    'gender.other': 'Khác',
+    'sync.connecting': 'Đang kết nối...',
+    'sync.sample': 'Dữ liệu mẫu',
+    'sync.aws': 'Đồng bộ AWS · {n} phiên',
+    'sync.voiceOff': 'Trợ lý tắt',
+    'sync.error': 'Lỗi kết nối',
+    'sync.refresh': 'Làm mới',
+    'header.loading': 'ĐANG TẢI',
+    'header.online': 'TRỰC TUYẾN',
+    'header.demo': 'DỮ LIỆU MẪU',
+    'header.error': 'LỖI DỮ LIỆU',
+    'header.voice': 'Trợ lý giọng nói',
+    'kpi.hr': 'Nhịp tim',
+    'kpi.spo2': 'Oxy máu',
+    'kpi.bp': 'Huyết áp',
+    'kpi.sleepScore': 'Điểm giấc ngủ',
+    'kpi.eegAlpha': 'Sóng Alpha',
+    'kpi.waiting': 'Đang chờ dữ liệu',
+    'kpi.noReadings': 'Chưa có số đo',
+    'kpi.noSpo2': 'Chưa có số đo SpO₂',
+    'kpi.noBpSensor': 'Chưa gắn cảm biến huyết áp',
+    'kpi.noMuse': 'Chưa có phiên Muse 2',
+    'kpi.dailyAvg': 'Trung bình ngày · {date}',
+    'kpi.overnightSummary': 'Tổng hợp đêm qua',
+    'kpi.sleepHours': 'Tổng thời gian ngủ: {h} giờ',
+    'kpi.baseline': 'Tham chiếu: {sys}/{dia}',
+    'status.noData': 'Chưa có',
+    'status.normal': 'Bình thường',
+    'status.low': 'Thấp',
+    'status.elevated': 'Cao',
+    'status.mildLow': 'Thấp nhẹ',
+    'status.critical': 'Nguy hiểm',
+    'status.good': 'Tốt',
+    'status.fair': 'Trung bình',
+    'status.noSensor': 'Chưa có',
+    'status.paused': 'Tạm ẩn',
+    'hr.todayTitle': 'Nhịp tim trong ngày',
+    'hr.todaySub': 'Nhật ký ngày ({date}) · ngưỡng nghỉ 60–100 bpm',
+    'hr.sampleBadge': 'Mẫu 24h',
+    'hr.dailyBadge': 'Theo ngày',
+    'hr.trendTitle': 'Xu hướng nhịp tim theo phiên',
+    'hr.trendSub': 'BPM trung bình các phiên AWS · nét đứt ngưỡng nghỉ 100 bpm',
+    'hr.sessionsBadge': '{n} phiên',
+    'hr.dataset': 'Nhịp tim (bpm)',
+    'hr.upperRef': 'Ngưỡng nghỉ trên (100 bpm)',
+    'snapshot.dailyTitle': 'Vận động trong ngày',
+    'snapshot.dailySub': 'So với mục tiêu hằng ngày',
+    'snapshot.sample': 'Mẫu',
+    'snapshot.latestTitle': 'Phiên gần nhất',
+    'snapshot.noSession': 'Chưa có phiên đo',
+    'snapshot.duration': 'Thời lượng',
+    'snapshot.avgHr': 'HR TB',
+    'snapshot.hrSource': 'Nguồn HR',
+    'snapshot.archive': 'Lưu trữ thô',
+    'snapshot.s3': 'S3 Gzip',
+    'snapshot.pending': 'Đang chờ',
+    'snapshot.noDevices': 'Không có thiết bị',
+    'snapshot.eegTitle': 'Phổ EEG tương đối ({id})',
+    'snapshot.activeMin': 'Phút vận động',
+    'snapshot.calories': 'Calo',
+    'sessions.title': 'Các phiên gần đây',
+    'sessions.sub': 'Bấm một dòng để xem phổ EEG chi tiết',
+    'table.start': 'Thời gian',
+    'table.type': 'Loại',
+    'table.sensors': 'Cảm biến',
+    'table.duration': 'Thời lượng',
+    'table.hr': 'HR TB',
+    'table.archive': 'Lưu trữ',
+    'table.loading': 'Đang tải các phiên đo...',
+    'table.empty': 'Chưa có phiên đo nào',
+    'table.inspectHint': 'Xem phiên này trong mục EEG & Giấc ngủ',
+    'insights.title': 'Nhận định nhanh',
+    'insights.sub': 'Tổng hợp trực tiếp từ số đo thực tế',
+    'insights.sampleAi': 'AI mẫu',
+    'insights.sessionAi': 'AI phiên đo',
+    'insights.liveRules': 'Quy tắc trực tiếp',
+    'insights.hr': '<strong>Nhịp tim {hr} bpm ({st}):</strong> đo qua {dev} lúc {ts}.',
+    'insights.spo2': '<strong>SpO₂ {sp}% ({st}):</strong> đo spot qua {dev} lúc {ts}.',
+    'insights.archive': '<strong>Lưu trữ &amp; độ phủ:</strong> {s3}/{total} phiên đã sao lưu S3 gzip; {eeg} phiên có dữ liệu EEG Muse 2.',
+    'insights.unmeasured': '<strong>Chỉ số chưa đo:</strong> Huyết áp (chưa có thiết bị) và HRV (H303 lặp RR ở 2 Hz) được ẩn để tránh hiển thị số giả.',
+    'eeg.picker': 'Phiên đo:',
+    'eeg.hrOnly': 'Chỉ HR',
+    'eeg.seriesTitle': 'Sóng não EEG qua đêm',
+    'eeg.seriesSub': 'Công suất phổ tương đối theo thời gian ngủ',
+    'eeg.seriesBadge': 'Chuỗi thời gian',
+    'eeg.barTitle': 'Công suất EEG tương đối — {id}',
+    'eeg.barTitleEmpty': 'Công suất EEG tương đối',
+    'eeg.barSub': 'Trung bình 4 kênh Muse 2 (TP9, AF7, AF8, TP10) · chớp mắt vùng trán đẩy cao Delta',
+    'eeg.barSubEmpty': 'Phiên này không đeo Muse 2 — chọn phiên có nhãn EEG phía trên',
+    'eeg.noEeg': 'Không có EEG',
+    'eeg.relPower': 'Công suất tương đối (%)',
+    'eeg.tooltipRel': '{v}% công suất tương đối',
+    'dist.sleepTitle': 'Phân bố giai đoạn ngủ',
+    'dist.sleepSub': 'Tỷ trọng tổng thời gian ngủ',
+    'dist.eegTitle': 'Thành phần dải tần',
+    'dist.eegSub': 'Tỷ trọng 4 dải &amp; các tỉ số chính',
+    'sleep.noticeTitle': 'Chưa thu phân giai đoạn giấc ngủ trên phiên chủ động',
+    'sleep.noticeBody': 'Phiên thật hiện ghi nhận các trạng thái chủ động ngắn (thiền, tập trung, căng thẳng, vận động). Biểu đồ giấc ngủ (Hypnogram) chỉ hiển thị khi phiên có <code>state_blocks</code> (chế độ mẫu) hoặc dữ liệu giấc ngủ có nhãn PSG.',
+    'hyp.title': 'Diễn biến giấc ngủ',
+    'hyp.sub': 'Chuyển đổi các giai đoạn theo thời gian',
+    'hyp.awake': 'Thức',
+    'hyp.light': 'Ngủ nông',
+    'hyp.deep': 'Ngủ sâu',
+    'sleepVitals.title': 'Nhịp tim & HRV khi ngủ',
+    'sleepVitals.sub': 'Biểu đồ hai trục trong phiên ngủ',
+    'vitals.rhr': 'HR nghỉ / thấp nhất',
+    'vitals.rhrDay': 'Tổng hợp ngày · {date}',
+    'vitals.rhrNone': 'Chưa có tổng hợp ngày',
+    'vitals.hrv': 'HRV trung bình',
+    'vitals.hrvMeta': 'Tạm ẩn: H303 lặp RR ở 2 Hz',
+    'vitals.spo2': 'SpO₂ gần nhất / TB',
+    'vitals.spo2Latest': 'Đo spot gần nhất · {ts}',
+    'vitals.activity': 'Thời lượng vận động',
+    'vitals.calUnit': 'kcal tiêu hao',
+    'unit.min': 'phút',
+    'spo2.title': 'Số đo SpO₂ (Yuwell YX110)',
+    'spo2.sub': 'Gộp 1 giá trị mỗi phút · đường nét đứt ngưỡng 95%',
+    'spo2.buckets': '{n} mốc phút',
+    'spo2.readings': '{n} số đo',
+    'spo2.none': 'Chưa có số đo',
+    'spo2.threshold': 'Ngưỡng SpO₂ thấp (95%)',
+    'zones.title': 'Vùng nhịp tim mục tiêu',
+    'zones.sub': 'Thang tỷ lệ từ 0 đến nhịp tim tối đa ({max} bpm)',
+    'zone.warmUp': 'Khởi động',
+    'zone.fatBurn': 'Đốt mỡ',
+    'zone.aerobic': 'Hiếu khí',
+    'zone.anaerobic': 'Kỵ khí',
+    'workouts.title': 'Buổi tập trong ngày',
+    'workouts.sub': 'Các phiên vận động được ghi nhận',
+    'workouts.empty': 'Chưa có buổi tập nào trong ngày này.',
+    'workouts.avgHr': 'HR TB',
+    'workouts.maxHr': 'HR tối đa',
+    'alerts.title': 'Cảnh báo & Theo dõi ngưỡng',
+    'alerts.sub': 'So sánh số đo mới nhất với ngưỡng cơ bản (HR 50–100 bpm, SpO₂ ≥ 95%)',
+    'alerts.empty': 'Toàn bộ chỉ số đang theo dõi đều nằm trong ngưỡng bình thường.',
+    'alerts.elevatedHr': 'Nhịp tim cao',
+    'alerts.elevatedHrMsg': 'Số đo mới nhất là {bpm} bpm từ {dev} (vượt ngưỡng nghỉ trên 100 bpm).',
+    'alerts.lowHr': 'Nhịp tim thấp',
+    'alerts.lowHrMsg': 'Số đo mới nhất là {bpm} bpm từ {dev} (dưới 50 bpm).',
+    'alerts.lowSpo2': 'SpO₂ thấp',
+    'alerts.lowSpo2Msg': 'Số đo mới nhất là {pct}% từ {dev}. Vui lòng đo lại để xác nhận.',
+    'alerts.tagLive': 'Trực tiếp',
+    'alerts.tagSample': 'Mẫu',
+    'alerts.tagSession': 'Phiên đo',
+    'logs.title': 'Nhật ký sức khỏe bằng giọng nói',
+    'logs.sub': 'Ghi chú có cấu trúc trích xuất từ hội thoại',
+    'logs.subNoApi': 'API nhật ký giọng nói chưa được nối (chỉ hiển thị ở chế độ mẫu)',
+    'logs.empty': 'Chưa có nhật ký giọng nói nào.',
+    'type.meditation': 'Thiền',
+    'type.focus': 'Tập trung',
+    'type.stress': 'Căng thẳng',
+    'type.workout': 'Tập luyện',
+    'type.sleep': 'Giấc ngủ',
+    'voice.title': 'Trợ lý giọng nói',
+    'voice.live': 'Trực tuyến',
+    'voice.offline': 'Ngoại tuyến',
+    'voice.welcome': 'Chạm nút micro để hỏi về các chỉ số sức khỏe mới nhất.',
+    'voice.hint1': '"Nhịp tim của tôi bao nhiêu?"',
+    'voice.hint2': '"SpO2 hiện tại của tôi?"',
+    'voice.hint3': '"Huyết áp của tôi thế nào?"',
+    'status.idle': 'Bấm để bắt đầu',
+    'status.listening': 'Đang lắng nghe... hãy nói',
+    'status.thinking': 'Đang xử lý câu hỏi...',
+    'status.speaking': 'Trợ lý đang trả lời...',
+    'status.connectFail': 'Không kết nối được với trợ lý giọng nói',
+    'status.connError': 'Lỗi kết nối trợ lý giọng nói',
+    'status.micError': 'Lỗi truy cập micro: ',
+    'status.audioFail': 'Không phát được âm thanh: ',
+    'transcript.hint': 'Đang nghe... hãy nói gì đó',
+    'transcript.you': 'Bạn:',
+    'chat.cleared': 'Đã xóa hội thoại. Chạm nút micro để nói lại.',
+    'chat.errorPrefix': 'Lỗi: ',
+  },
+  en: {
+    pageTitle: 'Health Hub — Physiological Telemetry',
+    'brand.sub': 'Physiological Telemetry',
+    'nav.label': 'Workspace',
+    'nav.overview': 'Overview',
+    'nav.sleep': 'EEG & Sleep',
+    'nav.vitals': 'Vitals',
+    'nav.alerts': 'Alerts',
+    'sensors.label': 'Connected Sensors',
+    'sensor.muse2Desc': 'EEG 256 Hz · PPG',
+    'sensor.h303Desc': 'ECG Heart Rate',
+    'sensor.yx110Desc': 'Spot SpO₂ · Pulse',
+    'sensor.idle': 'Idle',
+    'sensor.recorded': 'Recorded',
+    'sensor.sample': 'Sample',
+    'profile.label': 'Subject Profile',
+    'profile.maxhr': 'Max HR',
+    'profile.bpRef': 'BP Ref',
+    'profile.subject': 'Subject {id}',
+    'profile.ageUnit': 'yrs',
+    'gender.male': 'Male',
+    'gender.female': 'Female',
+    'gender.other': 'Other',
+    'sync.connecting': 'Connecting...',
+    'sync.sample': 'Sample dataset',
+    'sync.aws': 'AWS synced · {n} sessions',
+    'sync.voiceOff': 'Voice off',
+    'sync.error': 'Connection error',
+    'sync.refresh': 'Refresh',
+    'header.loading': 'LOADING',
+    'header.online': 'ONLINE',
+    'header.demo': 'DEMO DATA',
+    'header.error': 'DATA ERROR',
+    'header.voice': 'Voice Assistant',
+    'kpi.hr': 'Heart Rate',
+    'kpi.spo2': 'Blood Oxygen',
+    'kpi.bp': 'Blood Pressure',
+    'kpi.sleepScore': 'Sleep Score',
+    'kpi.eegAlpha': 'EEG Alpha',
+    'kpi.waiting': 'Waiting for data',
+    'kpi.noReadings': 'No readings recorded',
+    'kpi.noSpo2': 'No SpO₂ readings',
+    'kpi.noBpSensor': 'No BP sensor connected',
+    'kpi.noMuse': 'No Muse 2 session',
+    'kpi.dailyAvg': 'Daily average · {date}',
+    'kpi.overnightSummary': 'Overnight summary',
+    'kpi.sleepHours': '{h}h total sleep',
+    'kpi.baseline': 'Baseline {sys}/{dia}',
+    'status.noData': 'No data',
+    'status.normal': 'Normal',
+    'status.low': 'Low',
+    'status.elevated': 'Elevated',
+    'status.mildLow': 'Mild Low',
+    'status.critical': 'Critical',
+    'status.good': 'Good',
+    'status.fair': 'Fair',
+    'status.noSensor': 'No sensor',
+    'status.paused': 'Paused',
+    'hr.todayTitle': 'Heart Rate Today',
+    'hr.todaySub': 'Daily log ({date}) · normal resting guide 60–100 bpm',
+    'hr.sampleBadge': 'Sample 24h',
+    'hr.dailyBadge': 'Daily Log',
+    'hr.trendTitle': 'Session Heart Rate Trend',
+    'hr.trendSub': 'Mean BPM across recorded AWS sessions · dashed upper resting bound 100 bpm',
+    'hr.sessionsBadge': '{n} Sessions',
+    'hr.dataset': 'Heart Rate (bpm)',
+    'hr.upperRef': 'Resting Upper (100 bpm)',
+    'snapshot.dailyTitle': 'Daily Activity',
+    'snapshot.dailySub': 'Progress against daily targets',
+    'snapshot.sample': 'Sample',
+    'snapshot.latestTitle': 'Latest Session',
+    'snapshot.noSession': 'No session recorded',
+    'snapshot.duration': 'Duration',
+    'snapshot.avgHr': 'Avg HR',
+    'snapshot.hrSource': 'HR Source',
+    'snapshot.archive': 'Raw Archive',
+    'snapshot.s3': 'S3 Gzip',
+    'snapshot.pending': 'Pending',
+    'snapshot.noDevices': 'No devices',
+    'snapshot.eegTitle': 'EEG Relative Bands ({id})',
+    'snapshot.activeMin': 'Active minutes',
+    'snapshot.calories': 'Calories',
+    'sessions.title': 'Recent Sessions',
+    'sessions.sub': 'Click a session row to inspect EEG bands',
+    'table.start': 'Start Time',
+    'table.type': 'Type',
+    'table.sensors': 'Sensors',
+    'table.duration': 'Duration',
+    'table.hr': 'Avg HR',
+    'table.archive': 'Archive',
+    'table.loading': 'Loading sessions...',
+    'table.empty': 'No sessions found',
+    'table.inspectHint': 'Inspect session in EEG & Sleep',
+    'insights.title': 'Clinical Insights',
+    'insights.sub': 'Derived strictly from loaded metrics',
+    'insights.sampleAi': 'Sample AI',
+    'insights.sessionAi': 'Session AI',
+    'insights.liveRules': 'Live Rules',
+    'insights.hr': '<strong>Heart Rate {hr} bpm ({st}):</strong> measured via {dev} at {ts}.',
+    'insights.spo2': '<strong>SpO₂ {sp}% ({st}):</strong> spot reading via {dev} at {ts}.',
+    'insights.archive': '<strong>Archive &amp; Coverage:</strong> {s3}/{total} sessions backed up to S3 gzip; {eeg} include Muse 2 EEG band summaries.',
+    'insights.unmeasured': '<strong>Unmeasured Signals:</strong> Blood pressure (no hardware) and HRV (H303 repeats RR at 2 Hz) are intentionally omitted to avoid fabricated data.',
+    'eeg.picker': 'Session:',
+    'eeg.hrOnly': 'HR only',
+    'eeg.seriesTitle': 'Overnight EEG Brainwaves',
+    'eeg.seriesSub': 'Relative spectral power trajectory over sleep',
+    'eeg.seriesBadge': 'Time Series',
+    'eeg.barTitle': 'EEG Relative Band Power — {id}',
+    'eeg.barTitleEmpty': 'EEG Relative Band Power',
+    'eeg.barSub': 'Mean of 4 Muse 2 channels (TP9, AF7, AF8, TP10) · note frontal blink elevates Delta',
+    'eeg.barSubEmpty': 'Muse 2 was not worn during this session — select an EEG session above',
+    'eeg.noEeg': 'No EEG',
+    'eeg.relPower': 'Relative Power (%)',
+    'eeg.tooltipRel': '{v}% relative power',
+    'dist.sleepTitle': 'Sleep Stage Distribution',
+    'dist.sleepSub': 'Share of total sleep duration',
+    'dist.eegTitle': 'Spectral Composition',
+    'dist.eegSub': '4-band share &amp; key ratios',
+    'sleep.noticeTitle': 'Sleep staging is not collected on active sessions',
+    'sleep.noticeBody': 'Live sessions record short active states (meditation, focus, stress, workout). Hypnogram and overnight stage distribution are only displayed when a session includes <code>state_blocks</code> (Demo mode) or PSG-labeled sleep data.',
+    'hyp.title': 'Sleep Timeline',
+    'hyp.sub': 'Stage transitions over session duration',
+    'hyp.awake': 'Awake',
+    'hyp.light': 'Light',
+    'hyp.deep': 'Deep',
+    'sleepVitals.title': 'Overnight Heart Rate & HRV',
+    'sleepVitals.sub': 'Dual-axis trend during sleep session',
+    'vitals.rhr': 'Resting / Lowest HR',
+    'vitals.rhrDay': 'Day summary · {date}',
+    'vitals.rhrNone': 'No daily record yet',
+    'vitals.hrv': 'Average HRV',
+    'vitals.hrvMeta': 'Hidden: H303 sends repeated RR at 2 Hz',
+    'vitals.spo2': 'Latest / Avg SpO₂',
+    'vitals.spo2Latest': 'Latest spot · {ts}',
+    'vitals.activity': 'Activity Load',
+    'vitals.calUnit': 'kcal burned',
+    'unit.min': 'min',
+    'spo2.title': 'SpO₂ Readings (Yuwell YX110)',
+    'spo2.sub': 'Aggregated to 1 reading per minute · dashed clinical threshold at 95%',
+    'spo2.buckets': '{n} min buckets',
+    'spo2.readings': '{n} readings',
+    'spo2.none': 'No readings',
+    'spo2.threshold': 'Low SpO₂ Threshold (95%)',
+    'zones.title': 'Target Heart Rate Zones',
+    'zones.sub': 'Proportional scale from 0 to Max HR ({max} bpm)',
+    'zone.warmUp': 'Warm-up',
+    'zone.fatBurn': 'Fat burn',
+    'zone.aerobic': 'Aerobic',
+    'zone.anaerobic': 'Anaerobic',
+    'workouts.title': "Today's Workouts",
+    'workouts.sub': 'Detected active workout sessions',
+    'workouts.empty': 'No workout sessions recorded for this day.',
+    'workouts.avgHr': 'Avg HR',
+    'workouts.maxHr': 'Max HR',
+    'alerts.title': 'Clinical Alerts & Threshold Monitor',
+    'alerts.sub': 'Evaluating live readings against clinical bounds (HR 50–100 bpm, SpO₂ ≥ 95%)',
+    'alerts.empty': 'All monitored live vitals are within normal thresholds.',
+    'alerts.elevatedHr': 'Elevated Heart Rate',
+    'alerts.elevatedHrMsg': 'Latest reading is {bpm} bpm from {dev} (above resting upper bound 100 bpm).',
+    'alerts.lowHr': 'Low Heart Rate',
+    'alerts.lowHrMsg': 'Latest reading is {bpm} bpm from {dev} (below 50 bpm).',
+    'alerts.lowSpo2': 'Low SpO₂',
+    'alerts.lowSpo2Msg': 'Latest reading is {pct}% from {dev}. Repeat the spot reading to verify.',
+    'alerts.tagLive': 'Live',
+    'alerts.tagSample': 'Sample',
+    'alerts.tagSession': 'Session',
+    'logs.title': 'Voice Health Logs',
+    'logs.sub': 'Structured notes captured from conversations',
+    'logs.subNoApi': 'Voice health logging API is not connected yet (available in Demo mode)',
+    'logs.empty': 'No structured voice logs recorded yet.',
+    'type.meditation': 'Meditation',
+    'type.focus': 'Focus',
+    'type.stress': 'Stress',
+    'type.workout': 'Workout',
+    'type.sleep': 'Sleep',
+    'voice.title': 'Voice Agent',
+    'voice.live': 'Live',
+    'voice.offline': 'Offline',
+    'voice.welcome': 'Tap the microphone orb to ask about your latest readings.',
+    'voice.hint1': '"What is my heart rate?"',
+    'voice.hint2': '"What is my SpO2?"',
+    'voice.hint3': '"What is my blood pressure?"',
+    'status.idle': 'Tap to start',
+    'status.listening': 'Listening... go ahead',
+    'status.thinking': 'Processing your question...',
+    'status.speaking': 'Assistant is replying...',
+    'status.connectFail': 'Cannot connect to Voice Agent',
+    'status.connError': 'Voice Agent connection error',
+    'status.micError': 'Microphone access error: ',
+    'status.audioFail': "Couldn't play audio: ",
+    'transcript.hint': 'Listening... say something',
+    'transcript.you': 'You:',
+    'chat.cleared': 'Conversation cleared. Tap the orb to talk again.',
+    'chat.errorPrefix': 'Error: ',
+  },
+};
+
+let currentLang = (() => {
+  try {
+    const saved = localStorage.getItem('health_dashboard_lang');
+    return saved === 'en' ? 'en' : 'vi';
+  } catch (_) {
+    return 'vi';
+  }
+})();
+
+function t(key, vars) {
+  let s = I18N[currentLang]?.[key] ?? I18N.en[key] ?? key;
+  if (vars) {
+    Object.entries(vars).forEach(([k, v]) => { s = s.replaceAll(`{${k}}`, String(v)); });
+  }
+  return s;
+}
 
 // ========== DOM References ==========
 const navBtns = document.querySelectorAll('.nav-btn');
@@ -30,14 +441,9 @@ let recentMeasurements = [];
 let alertsData = null;
 let latestData = null;
 let activePanel = 'overview';
+let loadState = 'loading'; // loading | online | demo | error
+let voiceOff = false;
 const charts = {};
-
-const PANEL_TITLES = {
-  overview: 'Overview',
-  sleep: 'EEG & Sleep',
-  vitals: 'Vitals',
-  alerts: 'Alerts',
-};
 
 const DEVICE_LABELS = {
   magene_h303: 'Magene H303',
@@ -54,22 +460,6 @@ const BAND_COLORS = {
   beta: '#d97706',
 };
 
-const STR = {
-  'status.idle': 'Tap to start',
-  'status.listening': 'Listening... go ahead',
-  'status.thinking': 'Processing your question...',
-  'status.speaking': 'Assistant is replying...',
-  'status.connectFail': 'Cannot connect to Voice Agent',
-  'status.connError': 'Voice Agent connection error',
-  'status.micError': 'Microphone access error: ',
-  'status.audioFail': "Couldn't play audio: ",
-  'transcript.hint': 'Listening... say something',
-  'transcript.you': 'You:',
-  'chat.cleared': 'Conversation cleared. Tap the orb to talk again.',
-};
-
-function t(key) { return STR[key] ?? key; }
-
 function esc(val) {
   return String(val ?? '')
     .replace(/&/g, '&amp;')
@@ -79,18 +469,25 @@ function esc(val) {
 }
 
 function formatDevice(id) {
-  if (!id) return 'Unknown sensor';
+  if (!id) return currentLang === 'vi' ? 'Không rõ' : 'Unknown sensor';
   return DEVICE_LABELS[id] || id.replace(/_/g, ' ');
+}
+
+function formatSessionType(type) {
+  if (!type || type === '—') return '—';
+  const key = `type.${String(type).toLowerCase()}`;
+  return I18N[currentLang][key] || (type.charAt(0).toUpperCase() + type.slice(1));
 }
 
 function formatVNTime(ts, withDate = true) {
   if (!ts) return '—';
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return '—';
+  const locale = currentLang === 'vi' ? 'vi-VN' : 'en-GB';
   const opts = withDate
-    ? { timeZone: 'Asia/Ho_Chi_Minh', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }
+    ? { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }
     : { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false };
-  return d.toLocaleString('en-GB', opts);
+  return d.toLocaleString(locale, opts);
 }
 
 function formatDuration(sec) {
@@ -106,10 +503,6 @@ function formatDuration(sec) {
   return m > 0 ? `${m}m ${String(r).padStart(2, '0')}s` : `${r}s`;
 }
 
-function capitalize(str) {
-  return str ? str.charAt(0).toUpperCase() + str.slice(1) : '—';
-}
-
 function setPill(el, cls, label) {
   if (!el) return;
   el.className = `status-pill ${cls}`;
@@ -117,17 +510,17 @@ function setPill(el, cls, label) {
 }
 
 function hrStatus(bpm) {
-  if (!Number.isFinite(bpm) || bpm <= 0) return { cls: 'neutral', label: 'No data' };
-  if (bpm < 50) return { cls: 'warning', label: 'Low' };
-  if (bpm > 100) return { cls: 'warning', label: 'Elevated' };
-  return { cls: 'normal', label: 'Normal' };
+  if (!Number.isFinite(bpm) || bpm <= 0) return { cls: 'neutral', label: t('status.noData') };
+  if (bpm < 50) return { cls: 'warning', label: t('status.low') };
+  if (bpm > 100) return { cls: 'warning', label: t('status.elevated') };
+  return { cls: 'normal', label: t('status.normal') };
 }
 
 function spo2Status(pct) {
-  if (!Number.isFinite(pct) || pct <= 0) return { cls: 'neutral', label: 'No data' };
-  if (pct < 90) return { cls: 'critical', label: 'Critical' };
-  if (pct < 95) return { cls: 'warning', label: 'Mild Low' };
-  return { cls: 'normal', label: 'Normal' };
+  if (!Number.isFinite(pct) || pct <= 0) return { cls: 'neutral', label: t('status.noData') };
+  if (pct < 90) return { cls: 'critical', label: t('status.critical') };
+  if (pct < 95) return { cls: 'warning', label: t('status.mildLow') };
+  return { cls: 'normal', label: t('status.normal') };
 }
 
 function hasEegData(session) {
@@ -145,7 +538,7 @@ function aggregateSpo2PerMinute(items) {
   return [...map.values()];
 }
 
-// ========== Theme Management ==========
+// ========== Theme & Language Management ==========
 function applyTheme(theme) {
   const next = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.theme = next;
@@ -157,6 +550,81 @@ function applyTheme(theme) {
   }
   themeToggle?.setAttribute('aria-label', next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
   try { localStorage.setItem('health_dashboard_theme', next); } catch (_) { /* ignore */ }
+}
+
+function renderChatWelcome() {
+  const welcome = document.getElementById('chat-welcome');
+  if (!welcome) return;
+  welcome.innerHTML = `
+    <p>${esc(t('voice.welcome'))}</p>
+    <div class="hint-chips">
+      <span class="hint-chip">${esc(t('voice.hint1'))}</span>
+      <span class="hint-chip">${esc(t('voice.hint2'))}</span>
+      <span class="hint-chip">${esc(t('voice.hint3'))}</span>
+    </div>`;
+}
+
+function updateStatusLabels() {
+  const statusPill = document.getElementById('data-status-pill');
+  const statusLabel = document.getElementById('agent-status-text');
+  const syncDot = document.getElementById('sync-dot');
+  const syncText = document.getElementById('sync-text');
+
+  if (loadState === 'demo') {
+    statusPill.className = 'status-pill warning';
+    statusLabel.textContent = t('header.demo');
+    syncDot.className = 'sync-dot demo';
+    syncText.textContent = t('sync.sample') + (voiceOff ? ` · ${t('sync.voiceOff')}` : '');
+  } else if (loadState === 'online') {
+    statusPill.className = 'status-pill normal';
+    statusLabel.textContent = t('header.online');
+    syncDot.className = 'sync-dot online';
+    syncText.textContent = t('sync.aws', { n: sessionsList.length }) + (voiceOff ? ` · ${t('sync.voiceOff')}` : '');
+  } else if (loadState === 'error') {
+    statusPill.className = 'status-pill critical';
+    statusLabel.textContent = t('header.error');
+    syncDot.className = 'sync-dot error';
+    syncText.textContent = t('sync.error');
+  } else {
+    statusPill.className = 'status-pill neutral';
+    statusLabel.textContent = t('header.loading');
+    syncDot.className = 'sync-dot';
+    syncText.textContent = t('sync.connecting');
+  }
+}
+
+function applyLanguage(lang, rerender = true) {
+  currentLang = lang === 'en' ? 'en' : 'vi';
+  document.documentElement.lang = currentLang;
+  document.title = t('pageTitle');
+  try { localStorage.setItem('health_dashboard_lang', currentLang); } catch (_) { /* ignore */ }
+
+  document.querySelectorAll('#lang-toggle .lang-btn').forEach(btn => {
+    const act = btn.dataset.lang === currentLang;
+    btn.classList.toggle('active', act);
+    btn.setAttribute('aria-pressed', String(act));
+  });
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => {
+    el.innerHTML = t(el.dataset.i18nHtml);
+  });
+
+  setHeaderDate();
+  panelHeading.textContent = t(`nav.${activePanel}`);
+  updateStatusLabels();
+  renderChatWelcome();
+  if (!agentRunning) statusText.textContent = t('status.idle');
+  setConnectionBadge(agentRunning);
+
+  if (rerender && profileData) {
+    renderProfile();
+    updateConnectedSensors();
+    rerenderCurrentView();
+    updateAlertBadge();
+  }
 }
 
 function getChartTheme() {
@@ -205,10 +673,19 @@ applyTheme((() => {
 })());
 
 document.addEventListener('DOMContentLoaded', async () => {
-  setHeaderDate();
   setupNavigation();
   setupChat();
   setupSidebar();
+  applyLanguage(currentLang, false);
+
+  document.querySelectorAll('#lang-toggle .lang-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.lang === currentLang) return;
+      if (agentRunning) stopAgent(); // reconnect on next click with new language
+      applyLanguage(btn.dataset.lang, true);
+    });
+  });
+
   themeToggle?.addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     applyTheme(next);
@@ -225,7 +702,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 function setHeaderDate() {
   const now = new Date();
-  headerDate.textContent = now.toLocaleDateString('en-US', {
+  headerDate.textContent = now.toLocaleDateString(currentLang === 'vi' ? 'vi-VN' : 'en-US', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
   });
 }
@@ -246,11 +723,6 @@ function emptySession() {
 }
 
 async function loadAllData() {
-  const statusPill = document.getElementById('data-status-pill');
-  const statusLabel = document.getElementById('agent-status-text');
-  const syncDot = document.getElementById('sync-dot');
-  const syncText = document.getElementById('sync-text');
-
   try {
     const [profile, vitals, sessionsResp, measurementsResp, alerts, latest] = await Promise.all([
       fetch('data/user_profile.json').then(r => r.json()),
@@ -288,33 +760,22 @@ async function loadAllData() {
     alertsData = alerts;
     latestData = latest;
 
-    if (DEMO) {
-      statusPill.className = 'status-pill warning';
-      statusLabel.textContent = 'DEMO DATA';
-      syncDot.className = 'sync-dot demo';
-      syncText.textContent = 'Sample dataset';
-    } else {
-      statusPill.className = 'status-pill normal';
-      statusLabel.textContent = 'ONLINE';
-      syncDot.className = 'sync-dot online';
-      syncText.textContent = `AWS synced · ${sessionsList.length} sessions`;
-    }
+    loadState = DEMO ? 'demo' : 'online';
+    updateStatusLabels();
 
-    // Check Voice Agent availability (EC2 may be stopped to save credit)
     if (AGENT_BASE) {
       fetch(`${AGENT_BASE}/api/config`, { signal: AbortSignal.timeout(3000) })
         .then(r => { if (!r.ok) throw new Error(r.status); })
         .catch(() => {
           toggleChatBtn.style.display = 'none';
-          if (syncText) syncText.textContent += ' · Voice off';
+          voiceOff = true;
+          updateStatusLabels();
         });
     }
   } catch (e) {
     console.error('Error loading data:', e);
-    statusPill.className = 'status-pill critical';
-    statusLabel.textContent = 'DATA ERROR';
-    syncDot.className = 'sync-dot error';
-    syncText.textContent = 'Connection error';
+    loadState = 'error';
+    updateStatusLabels();
   }
 }
 
@@ -323,7 +784,7 @@ function switchPanel(target) {
   activePanel = target;
   navBtns.forEach(b => b.classList.toggle('active', b.dataset.panel === target));
   panels.forEach(p => p.classList.toggle('active', p.id === `panel-${target}`));
-  panelHeading.textContent = PANEL_TITLES[target] || 'Dashboard';
+  panelHeading.textContent = t(`nav.${target}`);
 
   if (target === 'overview') renderOverview();
   if (target === 'sleep') renderSleep();
@@ -375,7 +836,7 @@ function updateConnectedSensors() {
   map.forEach(([id, active]) => {
     document.getElementById(`sensor-${id}`)?.classList.toggle('active', active);
     const st = document.getElementById(`sensor-${id}-state`);
-    if (st) st.textContent = active ? (DEMO ? 'Sample' : 'Recorded') : 'Idle';
+    if (st) st.textContent = active ? t(DEMO ? 'sensor.sample' : 'sensor.recorded') : t('sensor.idle');
   });
 }
 
@@ -383,9 +844,9 @@ function updateConnectedSensors() {
 function renderProfile() {
   if (!profileData) return;
   const d = profileData.demographics;
-  const genderText = d.gender === 'male' ? 'Male' : d.gender === 'female' ? 'Female' : 'Other';
-  document.getElementById('profile-name').textContent = `Subject ${profileData.metadata.user_id.split('-').pop()}`;
-  document.getElementById('profile-meta').textContent = `${d.age} yrs · ${genderText} · ${d.height_cm} cm / ${d.weight_kg} kg`;
+  const genderText = t(d.gender === 'male' ? 'gender.male' : d.gender === 'female' ? 'gender.female' : 'gender.other');
+  document.getElementById('profile-name').textContent = t('profile.subject', { id: profileData.metadata.user_id.split('-').pop() });
+  document.getElementById('profile-meta').textContent = `${d.age} ${t('profile.ageUnit')} · ${genderText} · ${d.height_cm} cm / ${d.weight_kg} kg`;
   document.getElementById('stat-bmi').textContent = d.calculated_metrics.bmi.toFixed(1);
   document.getElementById('stat-bmr').textContent = `${d.calculated_metrics.bmr_kcal} kcal`;
   document.getElementById('stat-maxhr').textContent = `${profileData.physiological_baselines.max_heart_rate} bpm`;
@@ -404,7 +865,7 @@ function renderOverview() {
     : (hrLog.length ? Number(hrLog[hrLog.length - 1].bpm) : null);
   const hrMeta = !DEMO && latestData?.heart_rate
     ? `${formatDevice(latestData.heart_rate.source_device)} · ${formatVNTime(latestData.heart_rate.timestamp)}`
-    : (hrLog.length ? `${formatDevice(hrLog[hrLog.length - 1].source_device)} · ${formatVNTime(hrLog[hrLog.length - 1].timestamp)}` : 'No readings recorded');
+    : (hrLog.length ? `${formatDevice(hrLog[hrLog.length - 1].source_device)} · ${formatVNTime(hrLog[hrLog.length - 1].timestamp)}` : t('kpi.noReadings'));
   const hSt = hrStatus(hrVal);
   document.getElementById('ov-hr').textContent = hrVal ?? '—';
   document.getElementById('ov-hr-meta').textContent = hrMeta;
@@ -417,7 +878,7 @@ function renderOverview() {
     : (vitalsData.daily_summary?.average_blood_oxygen_pct ?? null);
   const spo2Meta = !DEMO && latestData?.spo2
     ? `${formatDevice(latestData.spo2.source_device)} · ${formatVNTime(latestData.spo2.timestamp)}`
-    : (spo2Val != null ? `Daily average · ${vitalsData.metadata?.date || 'Sample'}` : 'No SpO₂ readings');
+    : (spo2Val != null ? t('kpi.dailyAvg', { date: vitalsData.metadata?.date || t('snapshot.sample') }) : t('kpi.noSpo2'));
   const sSt = spo2Status(spo2Val);
   document.getElementById('ov-spo2').textContent = spo2Val ?? '—';
   document.getElementById('ov-spo2-meta').textContent = spo2Meta;
@@ -429,36 +890,39 @@ function renderOverview() {
   const eegSession = sessionsList.find(hasEegData);
   if (sleepSummary.sleep_score) {
     const hrs = sleepSummary.total_sleep_seconds ? (sleepSummary.total_sleep_seconds / 3600).toFixed(1) : null;
-    document.getElementById('ov-third-label').textContent = 'Sleep Score';
+    document.getElementById('ov-third-label').textContent = t('kpi.sleepScore');
     document.getElementById('ov-sleep').textContent = sleepSummary.sleep_score;
     document.getElementById('ov-third-unit').textContent = 'pts';
-    document.getElementById('ov-third-meta').textContent = hrs ? `${hrs}h total sleep` : 'Overnight summary';
-    setPill(document.getElementById('ov-third-status'), sleepSummary.sleep_score >= 75 ? 'normal' : 'warning', sleepSummary.sleep_score >= 75 ? 'Good' : 'Fair');
+    document.getElementById('ov-third-meta').textContent = hrs ? t('kpi.sleepHours', { h: hrs }) : t('kpi.overnightSummary');
+    setPill(document.getElementById('ov-third-status'), sleepSummary.sleep_score >= 75 ? 'normal' : 'warning', sleepSummary.sleep_score >= 75 ? t('status.good') : t('status.fair'));
   } else if (eegSession) {
     const alphaPct = (eegSession.summary_insights.average_eeg.alpha * 100).toFixed(1);
-    document.getElementById('ov-third-label').textContent = 'EEG Alpha';
+    document.getElementById('ov-third-label').textContent = t('kpi.eegAlpha');
     document.getElementById('ov-sleep').textContent = alphaPct;
     document.getElementById('ov-third-unit').textContent = '% rel';
     document.getElementById('ov-third-meta').textContent = `Muse 2 · ${formatVNTime(eegSession.metadata.timestamp_start)}`;
     setPill(document.getElementById('ov-third-status'), 'info', '8–12 Hz');
   } else {
-    document.getElementById('ov-third-label').textContent = 'EEG Alpha';
+    document.getElementById('ov-third-label').textContent = t('kpi.eegAlpha');
     document.getElementById('ov-sleep').textContent = '—';
     document.getElementById('ov-third-unit').textContent = '% rel';
-    document.getElementById('ov-third-meta').textContent = 'No Muse 2 session';
-    setPill(document.getElementById('ov-third-status'), 'neutral', 'No data');
+    document.getElementById('ov-third-meta').textContent = t('kpi.noMuse');
+    setPill(document.getElementById('ov-third-status'), 'neutral', t('status.noData'));
   }
 
   // 4. Blood Pressure KPI
   const bp = vitalsData.daily_summary?.average_blood_pressure || {};
   if (bp.systolic && bp.diastolic) {
     document.getElementById('ov-bp').textContent = `${bp.systolic}/${bp.diastolic}`;
-    document.getElementById('ov-bp-meta').textContent = `Baseline ${profileData?.physiological_baselines?.blood_pressure_baseline?.systolic}/${profileData?.physiological_baselines?.blood_pressure_baseline?.diastolic}`;
-    setPill(document.getElementById('ov-bp-status'), 'normal', 'Normal');
+    document.getElementById('ov-bp-meta').textContent = t('kpi.baseline', {
+      sys: profileData?.physiological_baselines?.blood_pressure_baseline?.systolic,
+      dia: profileData?.physiological_baselines?.blood_pressure_baseline?.diastolic,
+    });
+    setPill(document.getElementById('ov-bp-status'), 'normal', t('status.normal'));
   } else {
     document.getElementById('ov-bp').textContent = '—';
-    document.getElementById('ov-bp-meta').textContent = 'No BP sensor connected';
-    setPill(document.getElementById('ov-bp-status'), 'neutral', 'No sensor');
+    document.getElementById('ov-bp-meta').textContent = t('kpi.noBpSensor');
+    setPill(document.getElementById('ov-bp-status'), 'neutral', t('status.noSensor'));
   }
 
   renderHRDailyChart();
@@ -479,31 +943,30 @@ function renderHRDailyChart() {
   let metas = [];
 
   if (hrLog.length >= 2) {
-    document.getElementById('hr-chart-title').textContent = 'Heart Rate Today';
-    document.getElementById('hr-chart-sub').textContent = `Daily log (${vitalsData.metadata?.date || 'sample'}) · normal resting guide 60–100 bpm`;
-    document.getElementById('hr-chart-badge').textContent = DEMO ? 'Sample 24h' : 'Daily Log';
+    document.getElementById('hr-chart-title').textContent = t('hr.todayTitle');
+    document.getElementById('hr-chart-sub').textContent = t('hr.todaySub', { date: vitalsData.metadata?.date || t('snapshot.sample') });
+    document.getElementById('hr-chart-badge').textContent = DEMO ? t('hr.sampleBadge') : t('hr.dailyBadge');
     labels = hrLog.map(d => formatVNTime(d.timestamp, false));
     values = hrLog.map(d => Number(d.bpm));
     metas = hrLog.map(d => formatDevice(d.source_device));
   } else if (sessionsList.length > 0) {
-    document.getElementById('hr-chart-title').textContent = 'Session Heart Rate Trend';
-    document.getElementById('hr-chart-sub').textContent = 'Mean BPM across recorded AWS sessions · dashed upper resting bound 100 bpm';
-    document.getElementById('hr-chart-badge').textContent = `${sessionsList.length} Sessions`;
+    document.getElementById('hr-chart-title').textContent = t('hr.trendTitle');
+    document.getElementById('hr-chart-sub').textContent = t('hr.trendSub');
+    document.getElementById('hr-chart-badge').textContent = t('hr.sessionsBadge', { n: sessionsList.length });
     const chronological = [...sessionsList].reverse();
     labels = chronological.map(s => formatVNTime(s.metadata?.timestamp_start, true));
     values = chronological.map(s => Number(s.summary_insights?.average_vitals?.heart_rate_bpm || 0));
-    metas = chronological.map(s => `${capitalize(s.metadata?.session_type)} · ${formatDuration(s.metadata?.duration_seconds)} · ${formatDevice(s.summary_insights?.average_vitals?.heart_rate_source)}`);
+    metas = chronological.map(s => `${formatSessionType(s.metadata?.session_type)} · ${formatDuration(s.metadata?.duration_seconds)} · ${formatDevice(s.summary_insights?.average_vitals?.heart_rate_source)}`);
   }
 
   const ref100 = labels.map(() => 100);
-  const ctx = canvas.getContext('2d');
-  charts.hrDaily = new Chart(ctx, {
+  charts.hrDaily = new Chart(canvas.getContext('2d'), {
     type: 'line',
     data: {
       labels,
       datasets: [
         {
-          label: 'Heart Rate (bpm)',
+          label: t('hr.dataset'),
           data: values,
           borderColor: ct.rose,
           backgroundColor: (c) => {
@@ -522,7 +985,7 @@ function renderHRDailyChart() {
           pointBorderWidth: 2,
         },
         {
-          label: 'Resting Upper (100 bpm)',
+          label: t('hr.upperRef'),
           data: ref100,
           borderColor: ct.amber,
           borderDash: [5, 5],
@@ -555,16 +1018,8 @@ function renderHRDailyChart() {
         },
       },
       scales: {
-        x: {
-          grid: { display: false },
-          ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 }, maxTicksLimit: 8 },
-        },
-        y: {
-          grid: { color: ct.grid },
-          ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 } },
-          suggestedMin: 45,
-          suggestedMax: 120,
-        },
+        x: { grid: { display: false }, ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 }, maxTicksLimit: 8 } },
+        y: { grid: { color: ct.grid }, ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 } }, suggestedMin: 45, suggestedMax: 120 },
       },
     },
   });
@@ -582,9 +1037,9 @@ function renderSessionSnapshot(targetSession) {
   const hasActivity = (act.active_minutes || 0) > 0 || (act.calories_burned_kcal || 0) > 0;
 
   if (DEMO && hasActivity) {
-    title.textContent = 'Daily Activity';
-    sub.textContent = 'Progress against daily targets';
-    badge.textContent = 'Sample';
+    title.textContent = t('snapshot.dailyTitle');
+    sub.textContent = t('snapshot.dailySub');
+    badge.textContent = t('snapshot.sample');
     container.innerHTML = '';
     activityWrap.hidden = false;
     renderActivityChart();
@@ -595,12 +1050,12 @@ function renderSessionSnapshot(targetSession) {
   const latest = sessionData;
   const meta = latest?.metadata || {};
   const v = latest?.summary_insights?.average_vitals || {};
-  title.textContent = 'Latest Session';
-  sub.textContent = meta.timestamp_start ? formatVNTime(meta.timestamp_start) : 'No session recorded';
-  badge.textContent = capitalize(meta.session_type);
+  title.textContent = t('snapshot.latestTitle');
+  sub.textContent = meta.timestamp_start ? formatVNTime(meta.timestamp_start) : t('snapshot.noSession');
+  badge.textContent = formatSessionType(meta.session_type);
 
   const devices = (meta.devices || []).map(d => `<span class="sensor-chip">${esc(formatDevice(d))}</span>`).join('')
-    || '<span class="sensor-chip">No devices</span>';
+    || `<span class="sensor-chip">${esc(t('snapshot.noDevices'))}</span>`;
 
   const eegSource = hasEegData(targetSession) ? targetSession : null;
   let eegHtml = '';
@@ -614,7 +1069,7 @@ function renderSessionSnapshot(targetSession) {
     ];
     eegHtml = `
       <div class="mini-eeg">
-        <span class="mini-eeg-title">EEG Relative Bands (${esc(eegSource.metadata.session_id)})</span>
+        <span class="mini-eeg-title">${esc(t('snapshot.eegTitle', { id: eegSource.metadata.session_id }))}</span>
         ${rows.map(([name, val, color]) => {
           const pct = Math.max(0, Math.min(100, (val || 0) * 100));
           return `
@@ -630,20 +1085,20 @@ function renderSessionSnapshot(targetSession) {
   container.innerHTML = `
     <div class="snapshot-kv">
       <div class="snapshot-cell">
-        <span class="snapshot-label">Duration</span>
+        <span class="snapshot-label">${esc(t('snapshot.duration'))}</span>
         <span class="snapshot-val">${esc(formatDuration(meta.duration_seconds))}</span>
       </div>
       <div class="snapshot-cell">
-        <span class="snapshot-label">Avg HR</span>
+        <span class="snapshot-label">${esc(t('snapshot.avgHr'))}</span>
         <span class="snapshot-val">${v.heart_rate_bpm ? `${esc(v.heart_rate_bpm)} bpm` : '—'}</span>
       </div>
       <div class="snapshot-cell">
-        <span class="snapshot-label">HR Source</span>
+        <span class="snapshot-label">${esc(t('snapshot.hrSource'))}</span>
         <span class="snapshot-val">${esc(formatDevice(v.heart_rate_source))}</span>
       </div>
       <div class="snapshot-cell">
-        <span class="snapshot-label">Raw Archive</span>
-        <span class="snapshot-val">${meta.raw_data_s3_key ? 'S3 Gzip' : 'Pending'}</span>
+        <span class="snapshot-label">${esc(t('snapshot.archive'))}</span>
+        <span class="snapshot-val">${esc(meta.raw_data_s3_key ? t('snapshot.s3') : t('snapshot.pending'))}</span>
       </div>
     </div>
     <div class="chip-row">${devices}</div>
@@ -663,7 +1118,7 @@ function renderActivityChart() {
   charts.activity = new Chart(canvas.getContext('2d'), {
     type: 'doughnut',
     data: {
-      labels: ['Active min', 'Calories'],
+      labels: [t('snapshot.activeMin'), t('snapshot.calories')],
       datasets: [{
         data: [
           Math.min(((a.active_minutes || 0) / goalMin) * 100, 100),
@@ -681,17 +1136,14 @@ function renderActivityChart() {
       cutout: '68%',
       plugins: {
         legend: { display: false },
-        tooltip: {
-          ...baseTooltip(),
-          callbacks: { label: c => `${c.label}: ${Number(c.raw).toFixed(0)}%` },
-        },
+        tooltip: { ...baseTooltip(), callbacks: { label: c => `${c.label}: ${Number(c.raw).toFixed(0)}%` } },
       },
     },
   });
 
   document.getElementById('activity-stats').innerHTML = `
-    <div class="activity-row"><span>Active minutes</span><span class="mono"><strong>${a.active_minutes || 0}</strong> / ${goalMin}</span></div>
-    <div class="activity-row"><span>Calories</span><span class="mono"><strong>${(a.calories_burned_kcal || 0).toLocaleString()}</strong> / ${goalCal.toLocaleString()}</span></div>
+    <div class="activity-row"><span>${esc(t('snapshot.activeMin'))}</span><span class="mono"><strong>${a.active_minutes || 0}</strong> / ${goalMin}</span></div>
+    <div class="activity-row"><span>${esc(t('snapshot.calories'))}</span><span class="mono"><strong>${(a.calories_burned_kcal || 0).toLocaleString()}</strong> / ${goalCal.toLocaleString()}</span></div>
   `;
 }
 
@@ -702,7 +1154,7 @@ function renderRecentSessionsTable() {
 
   badge.textContent = String(sessionsList.length);
   if (!sessionsList.length) {
-    tbody.innerHTML = '<tr class="non-clickable"><td colspan="6" class="empty-cell">No sessions found</td></tr>';
+    tbody.innerHTML = `<tr class="non-clickable"><td colspan="6" class="empty-cell">${esc(t('table.empty'))}</td></tr>`;
     return;
   }
 
@@ -713,11 +1165,11 @@ function renderRecentSessionsTable() {
     const devices = (m.devices || []).map(d => d === 'magene_h303' ? 'H303' : d === 'muse2' ? 'Muse 2' : d).join(', ') || '—';
     const archive = m.raw_data_s3_key
       ? '<span class="status-pill normal">S3</span>'
-      : (DEMO ? '<span class="status-pill neutral">Demo</span>' : '<span class="status-pill neutral">—</span>');
+      : (DEMO ? `<span class="status-pill neutral">${esc(t('snapshot.sample'))}</span>` : '<span class="status-pill neutral">—</span>');
     return `
-      <tr data-session-idx="${idx}" title="Inspect session in EEG & Sleep">
+      <tr data-session-idx="${idx}" title="${esc(t('table.inspectHint'))}">
         <td class="mono">${esc(formatVNTime(m.timestamp_start))}</td>
-        <td>${esc(capitalize(m.session_type))}</td>
+        <td>${esc(formatSessionType(m.session_type))}</td>
         <td>${esc(devices)}</td>
         <td class="num">${esc(formatDuration(m.duration_seconds))}</td>
         <td class="num">${hr > 0 ? `${hr} bpm` : '—'}</td>
@@ -743,29 +1195,37 @@ function renderInsights() {
 
   const bullets = sessionData?.summary_insights?.ai_summary_bullets || [];
   if (bullets.length > 0) {
-    badge.textContent = DEMO ? 'Sample AI' : 'Session AI';
+    badge.textContent = t(DEMO ? 'insights.sampleAi' : 'insights.sessionAi');
     list.innerHTML = bullets.map(text => `<li><span class="insight-bullet"></span><span>${esc(text)}</span></li>`).join('');
     return;
   }
 
-  badge.textContent = 'Live Rules';
+  badge.textContent = t('insights.liveRules');
   const items = [];
   if (latestData?.heart_rate?.bpm) {
     const hr = Number(latestData.heart_rate.bpm);
-    const st = hrStatus(hr);
-    items.push(`<strong>Heart Rate ${hr} bpm (${st.label}):</strong> measured via ${formatDevice(latestData.heart_rate.source_device)} at ${formatVNTime(latestData.heart_rate.timestamp)}.`);
+    items.push(t('insights.hr', {
+      hr,
+      st: esc(hrStatus(hr).label),
+      dev: esc(formatDevice(latestData.heart_rate.source_device)),
+      ts: esc(formatVNTime(latestData.heart_rate.timestamp)),
+    }));
   }
   if (latestData?.spo2?.spo2_pct) {
     const sp = Number(latestData.spo2.spo2_pct);
-    const st = spo2Status(sp);
-    items.push(`<strong>SpO₂ ${sp}% (${st.label}):</strong> spot reading via ${formatDevice(latestData.spo2.source_device)} at ${formatVNTime(latestData.spo2.timestamp)}.`);
+    items.push(t('insights.spo2', {
+      sp,
+      st: esc(spo2Status(sp).label),
+      dev: esc(formatDevice(latestData.spo2.source_device)),
+      ts: esc(formatVNTime(latestData.spo2.timestamp)),
+    }));
   }
   const eegCount = sessionsList.filter(hasEegData).length;
   const s3Count = sessionsList.filter(s => s.metadata?.raw_data_s3_key).length;
   if (sessionsList.length > 0) {
-    items.push(`<strong>Archive &amp; Coverage:</strong> ${s3Count}/${sessionsList.length} sessions backed up to S3 gzip; ${eegCount} include Muse 2 EEG band summaries.`);
+    items.push(t('insights.archive', { s3: s3Count, total: sessionsList.length, eeg: eegCount }));
   }
-  items.push('<strong>Unmeasured Signals:</strong> Blood pressure (no hardware) and HRV (H303 repeats RR at 2 Hz) are intentionally omitted to avoid fabricated data.');
+  items.push(t('insights.unmeasured'));
   list.innerHTML = items.map(html => `<li><span class="insight-bullet"></span><span>${html}</span></li>`).join('');
 }
 
@@ -782,11 +1242,8 @@ function renderSleep() {
   document.getElementById('sleep-vitals-card').hidden = (target.vitals_series || []).length === 0;
   document.getElementById('sleep-scope-notice').hidden = hasBlocks;
 
-  if (hasSeries) {
-    renderEegSeriesChart(target);
-  } else {
-    renderEegBandBarChart(target);
-  }
+  if (hasSeries) renderEegSeriesChart(target);
+  else renderEegBandBarChart(target);
 
   if (hasDist) {
     renderSleepDistChart(target);
@@ -811,8 +1268,8 @@ function renderEegSessionPicker(active) {
   bar.hidden = false;
   chips.innerHTML = sessionsList.map((s, idx) => {
     const isAct = s.metadata?.session_id === active.metadata?.session_id;
-    const tag = hasEegData(s) ? 'EEG' : 'HR only';
-    return `<button type="button" class="picker-chip${isAct ? ' active' : ''}" data-idx="${idx}">${esc(formatVNTime(s.metadata?.timestamp_start))} · ${tag}</button>`;
+    const tag = hasEegData(s) ? 'EEG' : t('eeg.hrOnly');
+    return `<button type="button" class="picker-chip${isAct ? ' active' : ''}" data-idx="${idx}">${esc(formatVNTime(s.metadata?.timestamp_start))} · ${esc(tag)}</button>`;
   }).join('');
 
   chips.querySelectorAll('.picker-chip').forEach(btn => {
@@ -827,9 +1284,9 @@ function renderEegSeriesChart(session) {
   destroyChart('eeg');
   const ct = getChartTheme();
   const eeg = session.eeg_series;
-  document.getElementById('eeg-chart-title').textContent = 'Overnight EEG Brainwaves';
-  document.getElementById('eeg-chart-sub').textContent = 'Relative spectral power trajectory over sleep';
-  document.getElementById('eeg-chart-badge').textContent = 'Time Series';
+  document.getElementById('eeg-chart-title').textContent = t('eeg.seriesTitle');
+  document.getElementById('eeg-chart-sub').textContent = t('eeg.seriesSub');
+  document.getElementById('eeg-chart-badge').textContent = t('eeg.seriesBadge');
 
   const makeDs = (label, key, color) => ({
     label,
@@ -857,10 +1314,7 @@ function renderEegSeriesChart(session) {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { labels: { color: ct.text, usePointStyle: true, pointStyle: 'circle', font: { size: 11.5 } } },
-        tooltip: baseTooltip(),
-      },
+      plugins: { legend: { labels: { color: ct.text, usePointStyle: true, pointStyle: 'circle', font: { size: 11.5 } } }, tooltip: baseTooltip() },
       scales: {
         x: { grid: { display: false }, ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 } } },
         y: { grid: { color: ct.grid }, ticks: { color: ct.text, font: { family: "'JetBrains Mono', monospace", size: 10.5 } }, min: 0, max: 0.7 },
@@ -875,26 +1329,19 @@ function renderEegBandBarChart(session) {
   const e = session.summary_insights?.average_eeg || {};
   const hasAny = hasEegData(session);
   document.getElementById('eeg-chart-title').textContent = hasAny
-    ? `EEG Relative Band Power — ${session.metadata?.session_id}`
-    : 'EEG Relative Band Power';
-  document.getElementById('eeg-chart-sub').textContent = hasAny
-    ? 'Mean of 4 Muse 2 channels (TP9, AF7, AF8, TP10) · note frontal blink elevates Delta'
-    : 'Muse 2 was not worn during this session — select an EEG session above';
-  document.getElementById('eeg-chart-badge').textContent = hasAny ? 'Muse 2 · 256 Hz' : 'No EEG';
+    ? t('eeg.barTitle', { id: session.metadata?.session_id })
+    : t('eeg.barTitleEmpty');
+  document.getElementById('eeg-chart-sub').textContent = hasAny ? t('eeg.barSub') : t('eeg.barSubEmpty');
+  document.getElementById('eeg-chart-badge').textContent = hasAny ? 'Muse 2 · 256 Hz' : t('eeg.noEeg');
 
-  const values = [
-    ((e.delta || 0) * 100),
-    ((e.theta || 0) * 100),
-    ((e.alpha || 0) * 100),
-    ((e.beta || 0) * 100),
-  ];
+  const values = [((e.delta || 0) * 100), ((e.theta || 0) * 100), ((e.alpha || 0) * 100), ((e.beta || 0) * 100)];
 
   charts.eeg = new Chart(document.getElementById('chart-eeg').getContext('2d'), {
     type: 'bar',
     data: {
       labels: ['Delta (1–4 Hz)', 'Theta (4–8 Hz)', 'Alpha (8–12 Hz)', 'Beta (12–30 Hz)'],
       datasets: [{
-        label: 'Relative Power (%)',
+        label: t('eeg.relPower'),
         data: values,
         backgroundColor: [BAND_COLORS.delta, BAND_COLORS.theta, BAND_COLORS.alpha, BAND_COLORS.beta],
         borderRadius: 6,
@@ -906,10 +1353,7 @@ function renderEegBandBarChart(session) {
       maintainAspectRatio: false,
       plugins: {
         legend: { display: false },
-        tooltip: {
-          ...baseTooltip(),
-          callbacks: { label: c => `${Number(c.raw).toFixed(2)}% relative power` },
-        },
+        tooltip: { ...baseTooltip(), callbacks: { label: c => t('eeg.tooltipRel', { v: Number(c.raw).toFixed(2) }) } },
       },
       scales: {
         x: { grid: { display: false }, ticks: { color: ct.textStrong, font: { size: 12, weight: '500' } } },
@@ -928,8 +1372,8 @@ function renderSleepDistChart(session) {
   destroyChart('sleepDist');
   const ct = getChartTheme();
   const dist = session.cognitive_states.state_distribution;
-  document.getElementById('dist-chart-title').textContent = 'Sleep Stage Distribution';
-  document.getElementById('dist-chart-sub').textContent = 'Share of total sleep duration';
+  document.getElementById('dist-chart-title').textContent = t('dist.sleepTitle');
+  document.getElementById('dist-chart-sub').textContent = t('dist.sleepSub');
 
   charts.sleepDist = new Chart(document.getElementById('chart-sleep-dist').getContext('2d'), {
     type: 'doughnut',
@@ -960,8 +1404,8 @@ function renderEegCompositionChart(session) {
   const ct = getChartTheme();
   const e = session.summary_insights?.average_eeg || {};
   const ratiosEl = document.getElementById('eeg-ratios');
-  document.getElementById('dist-chart-title').textContent = 'Spectral Composition';
-  document.getElementById('dist-chart-sub').textContent = '4-band share & key ratios';
+  document.getElementById('dist-chart-title').textContent = t('dist.eegTitle');
+  document.getElementById('dist-chart-sub').innerHTML = t('dist.eegSub');
 
   const vals = [e.delta || 0, e.theta || 0, e.alpha || 0, e.beta || 0];
   const sum = vals.reduce((a, b) => a + b, 0);
@@ -1091,11 +1535,11 @@ function renderHypnogram(session) {
   const dist = session.cognitive_states.state_distribution || {};
   const totalSec = session.metadata.duration_seconds || totalDuration;
   summaryEl.innerHTML = [
-    ['Awake', 'awake'],
-    ['REM', 'rem'],
-    ['Light', 'light'],
-    ['Deep', 'deep'],
-  ].map(([key, cls]) => {
+    ['Awake', t('hyp.awake'), 'awake'],
+    ['REM', 'REM', 'rem'],
+    ['Light', t('hyp.light'), 'light'],
+    ['Deep', t('hyp.deep'), 'deep'],
+  ].map(([key, label, cls]) => {
     const pct = dist[key] || 0;
     const mins = Math.round(pct * totalSec / 60);
     const hrs = Math.floor(mins / 60);
@@ -1104,7 +1548,7 @@ function renderHypnogram(session) {
       <div class="hyp-summary-item">
         <span class="hyp-summary-dot ${cls}"></span>
         <div class="hyp-summary-text">
-          <span class="hyp-summary-label">${key}</span>
+          <span class="hyp-summary-label">${esc(label)}</span>
           <span class="hyp-summary-value">${timeStr} (${(pct * 100).toFixed(0)}%)</span>
         </div>
       </div>`;
@@ -1120,7 +1564,7 @@ function renderSleepVitals(session) {
     data: {
       labels: vs.map(d => d.timestamp),
       datasets: [
-        { label: 'Heart Rate (bpm)', data: vs.map(d => d.heart_rate), borderColor: ct.rose, tension: 0.35, borderWidth: 2, pointRadius: 2.5, yAxisID: 'y' },
+        { label: t('hr.dataset'), data: vs.map(d => d.heart_rate), borderColor: ct.rose, tension: 0.35, borderWidth: 2, pointRadius: 2.5, yAxisID: 'y' },
         { label: 'HRV (ms)', data: vs.map(d => d.hrv), borderColor: ct.sky, tension: 0.35, borderWidth: 2, pointRadius: 2.5, yAxisID: 'y1' },
       ],
     },
@@ -1143,7 +1587,7 @@ function renderVitals() {
   const ds = vitalsData?.daily_summary || {};
   const act = vitalsData?.activities || {};
   document.getElementById('vt-rhr').textContent = ds.resting_heart_rate_bpm ?? '—';
-  document.getElementById('vt-rhr-meta').textContent = vitalsData?.metadata?.date ? `Day summary · ${vitalsData.metadata.date}` : 'No daily record yet';
+  document.getElementById('vt-rhr-meta').textContent = vitalsData?.metadata?.date ? t('vitals.rhrDay', { date: vitalsData.metadata.date }) : t('vitals.rhrNone');
   // shortcut: H303 RR repeats at a fixed 2 Hz, so session hrv_ms is not a real HRV (04_Data/gateway/session.py);
   // show it again once beat-to-beat RR or PPG HRV exists.
   document.getElementById('vt-hrv').textContent = '--';
@@ -1151,8 +1595,8 @@ function renderVitals() {
   const spo2Val = ds.average_blood_oxygen_pct ?? latestData?.spo2?.spo2_pct ?? null;
   document.getElementById('vt-spo2').textContent = spo2Val ?? '—';
   document.getElementById('vt-spo2-meta').textContent = ds.average_blood_oxygen_pct != null
-    ? `Daily average · ${vitalsData.metadata?.date}`
-    : (latestData?.spo2 ? `Latest spot · ${formatVNTime(latestData.spo2.timestamp)}` : 'No SpO₂ readings');
+    ? t('kpi.dailyAvg', { date: vitalsData.metadata?.date })
+    : (latestData?.spo2 ? t('vitals.spo2Latest', { ts: formatVNTime(latestData.spo2.timestamp) }) : t('kpi.noSpo2'));
 
   document.getElementById('vt-active').textContent = act.active_minutes ?? 0;
   document.getElementById('vt-cal').textContent = (act.calories_burned_kcal ?? 0).toLocaleString();
@@ -1168,12 +1612,12 @@ function renderHRZones() {
   const container = document.getElementById('hr-zones');
   if (!container || !zones) return;
 
-  document.getElementById('hr-zones-sub').textContent = `Proportional scale from 0 to Max HR (${maxHR} bpm)`;
+  document.getElementById('hr-zones-sub').textContent = t('zones.sub', { max: maxHR });
   const cfg = [
-    ['warm_up', 'Warm-up', '#0284c7'],
-    ['fat_burn', 'Fat burn', '#0d9488'],
-    ['aerobic', 'Aerobic', '#d97706'],
-    ['anaerobic', 'Anaerobic', '#e11d48'],
+    ['warm_up', t('zone.warmUp'), '#0284c7'],
+    ['fat_burn', t('zone.fatBurn'), '#0d9488'],
+    ['aerobic', t('zone.aerobic'), '#d97706'],
+    ['anaerobic', t('zone.anaerobic'), '#e11d48'],
   ];
   container.innerHTML = cfg.map(([key, label, color]) => {
     const z = zones[key];
@@ -1181,7 +1625,7 @@ function renderHRZones() {
     const width = Math.max(2, ((z.max - z.min) / maxHR) * 100);
     return `
       <div class="hr-zone-row">
-        <span class="hr-zone-label" style="color:${color}">${label}</span>
+        <span class="hr-zone-label" style="color:${color}">${esc(label)}</span>
         <div class="hr-zone-bar-wrap">
           <div class="hr-zone-bar" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%;background:${color}"></div>
         </div>
@@ -1200,9 +1644,9 @@ function renderSpO2Chart() {
   const badge = document.getElementById('spo2-chart-badge');
   if (!log.length && recentMeasurements.length > 0) {
     log = aggregateSpo2PerMinute(recentMeasurements);
-    badge.textContent = `${log.length} min buckets`;
+    badge.textContent = t('spo2.buckets', { n: log.length });
   } else {
-    badge.textContent = log.length ? `${log.length} readings` : 'No readings';
+    badge.textContent = log.length ? t('spo2.readings', { n: log.length }) : t('spo2.none');
   }
 
   const labels = log.map(d => formatVNTime(d.timestamp, !DEMO));
@@ -1234,7 +1678,7 @@ function renderSpO2Chart() {
           pointHoverRadius: 7,
         },
         {
-          label: 'Low SpO₂ Threshold (95%)',
+          label: t('spo2.threshold'),
           data: threshold,
           borderColor: ct.amber,
           borderDash: [5, 5],
@@ -1265,7 +1709,7 @@ function renderWorkouts() {
   if (!container) return;
 
   if (!workouts.length) {
-    container.innerHTML = '<div class="empty-state">No workout sessions recorded for this day.</div>';
+    container.innerHTML = `<div class="empty-state">${esc(t('workouts.empty'))}</div>`;
     return;
   }
 
@@ -1281,11 +1725,11 @@ function renderWorkouts() {
         </div>
         <div class="workout-details">
           <div class="workout-name">${esc(w.type)}</div>
-          <div class="workout-time">${esc(tStr)} · ${mins} min</div>
+          <div class="workout-time">${esc(tStr)} · ${mins} ${esc(t('unit.min'))}</div>
         </div>
         <div class="workout-stats">
-          <div class="workout-stat"><span class="workout-stat-val" style="color:var(--rose)">${w.average_heart_rate}</span><span class="workout-stat-label">Avg HR</span></div>
-          <div class="workout-stat"><span class="workout-stat-val" style="color:var(--crit-text)">${w.max_heart_rate}</span><span class="workout-stat-label">Max HR</span></div>
+          <div class="workout-stat"><span class="workout-stat-val" style="color:var(--rose)">${w.average_heart_rate}</span><span class="workout-stat-label">${esc(t('workouts.avgHr'))}</span></div>
+          <div class="workout-stat"><span class="workout-stat-val" style="color:var(--crit-text)">${w.max_heart_rate}</span><span class="workout-stat-label">${esc(t('workouts.maxHr'))}</span></div>
           <div class="workout-stat"><span class="workout-stat-val" style="color:var(--amber)">${w.calories_burned_kcal}</span><span class="workout-stat-label">kcal</span></div>
         </div>
       </div>`;
@@ -1298,28 +1742,28 @@ function collectAlerts() {
   if (!DEMO) {
     if (latestData?.heart_rate?.bpm > 100) {
       list.push({
-        type: 'Elevated Heart Rate',
+        type: t('alerts.elevatedHr'),
         severity: 'warning',
-        message: `Latest reading is ${latestData.heart_rate.bpm} bpm from ${formatDevice(latestData.heart_rate.source_device)} (above resting upper bound 100 bpm).`,
+        message: t('alerts.elevatedHrMsg', { bpm: latestData.heart_rate.bpm, dev: formatDevice(latestData.heart_rate.source_device) }),
         timestamp: latestData.heart_rate.timestamp,
-        tag: 'Live',
+        tag: t('alerts.tagLive'),
       });
     } else if (latestData?.heart_rate?.bpm > 0 && latestData.heart_rate.bpm < 50) {
       list.push({
-        type: 'Low Heart Rate',
+        type: t('alerts.lowHr'),
         severity: 'warning',
-        message: `Latest reading is ${latestData.heart_rate.bpm} bpm from ${formatDevice(latestData.heart_rate.source_device)} (below 50 bpm).`,
+        message: t('alerts.lowHrMsg', { bpm: latestData.heart_rate.bpm, dev: formatDevice(latestData.heart_rate.source_device) }),
         timestamp: latestData.heart_rate.timestamp,
-        tag: 'Live',
+        tag: t('alerts.tagLive'),
       });
     }
     if (latestData?.spo2?.spo2_pct && latestData.spo2.spo2_pct < 95) {
       list.push({
-        type: 'Low SpO₂',
+        type: t('alerts.lowSpo2'),
         severity: latestData.spo2.spo2_pct < 90 ? 'critical' : 'warning',
-        message: `Latest reading is ${latestData.spo2.spo2_pct}% from ${formatDevice(latestData.spo2.source_device)}. Repeat the spot reading to verify.`,
+        message: t('alerts.lowSpo2Msg', { pct: latestData.spo2.spo2_pct, dev: formatDevice(latestData.spo2.source_device) }),
         timestamp: latestData.spo2.timestamp,
-        tag: 'Live',
+        tag: t('alerts.tagLive'),
       });
     }
   }
@@ -1330,7 +1774,7 @@ function collectAlerts() {
       severity: a.severity || 'info',
       message: a.message,
       timestamp: sessionData.metadata?.timestamp_start,
-      tag: DEMO ? 'Sample' : 'Session',
+      tag: t(DEMO ? 'alerts.tagSample' : 'alerts.tagSession'),
     });
   });
 
@@ -1341,7 +1785,7 @@ function collectAlerts() {
         severity: a.value < a.threshold ? 'warning' : 'info',
         message: a.alert_text,
         timestamp: a.timestamp,
-        tag: a.call_status || 'Sample',
+        tag: a.call_status || t('alerts.tagSample'),
       });
     });
   }
@@ -1365,10 +1809,11 @@ function renderAlerts() {
   updateAlertBadge();
 
   if (!list.length) {
-    container.innerHTML = '<div class="empty-state">All monitored live vitals are within normal thresholds.</div>';
+    container.innerHTML = `<div class="empty-state">${esc(t('alerts.empty'))}</div>`;
   } else {
     container.innerHTML = list.map(a => {
       const pillCls = a.severity === 'critical' ? 'critical' : a.severity === 'warning' ? 'warning' : 'info';
+      const titleText = a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : '—';
       return `
         <div class="alert-item severity-${esc(a.severity)}">
           <div class="alert-icon" aria-hidden="true">
@@ -1380,7 +1825,7 @@ function renderAlerts() {
           </div>
           <div class="alert-body">
             <div class="alert-head">
-              <span class="alert-title">${esc(capitalize(a.type))}</span>
+              <span class="alert-title">${esc(titleText)}</span>
               <span class="status-pill ${pillCls}">${esc(a.tag)}</span>
             </div>
             <div class="alert-message">${esc(a.message)}</div>
@@ -1392,10 +1837,8 @@ function renderAlerts() {
 
   const logs = DEMO ? (alertsData?.voice_health_logs || []) : [];
   if (!logs.length) {
-    document.getElementById('logs-source-note').textContent = DEMO
-      ? 'No voice health logs in sample data'
-      : 'Voice health logging API is not connected yet (available in Demo mode)';
-    logsContainer.innerHTML = '<div class="empty-state">No structured voice logs recorded yet.</div>';
+    document.getElementById('logs-source-note').textContent = t(DEMO ? 'logs.sub' : 'logs.subNoApi');
+    logsContainer.innerHTML = `<div class="empty-state">${esc(t('logs.empty'))}</div>`;
     return;
   }
 
@@ -1434,17 +1877,51 @@ function setupChat() {
   orb?.addEventListener('click', () => (agentRunning ? stopAgent() : startAgent()));
 }
 
-// Build the English system instruction (Prompt B factual format — never fabricates missing values).
-function buildSystemInstruction() {
+// Build factual system instruction (Prompt B) in the active language so small LLMs never fabricate missing values.
+function buildSystemInstruction(lang = currentLang) {
+  const isVi = lang === 'vi';
+  const vn = ts => new Date(ts).toLocaleString(isVi ? 'vi-VN' : 'en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh', day: 'numeric', month: isVi ? 'numeric' : 'short', hour: '2-digit', minute: '2-digit',
+  });
+  const { heart_rate: hr, spo2 } = latestData || {};
+
+  if (isVi) {
+    let prompt = 'Bạn là trợ lý sức khỏe thân thiện, trả lời ngắn gọn tối đa 2-3 câu bằng tiếng Việt. '
+      + 'Không dùng markdown, emoji hay danh sách vì câu trả lời sẽ được đọc thành tiếng. '
+      + 'Chỉ trả lời dựa trên các sự kiện sau. Tuyệt đối không bịa số liệu.\n\n';
+    prompt += hr ? `Nhịp tim hiện tại: ${hr.bpm} bpm (${hr.source_device}, ${vn(hr.timestamp)} giờ Việt Nam).\n`
+      : 'Nhịp tim hiện tại: chưa đo.\n';
+    prompt += spo2 ? `Chỉ số SpO2 hiện tại: ${spo2.spo2_pct}% (${spo2.source_device}, ${vn(spo2.timestamp)} giờ Việt Nam).\n`
+      : 'Chỉ số SpO2 hiện tại: chưa đo.\n';
+    if (profileData) {
+      const d = profileData.demographics;
+      const g = d.gender === 'male' ? 'nam' : 'nữ';
+      prompt += `Hồ sơ: ${d.age} tuổi, ${g}, ${d.height_cm} cm, ${d.weight_kg} kg, BMI = ${d.calculated_metrics.bmi}, BMR = ${d.calculated_metrics.bmr_kcal} kcal.\n`;
+    }
+    if (vitalsData) {
+      const s = vitalsData.daily_summary || {};
+      const facts = [];
+      if (s.resting_heart_rate_bpm) facts.push(`nhịp tim nghỉ ${s.resting_heart_rate_bpm} bpm`);
+      if (s.average_blood_pressure?.systolic) facts.push(`huyết áp trung bình ${s.average_blood_pressure.systolic}/${s.average_blood_pressure.diastolic} mmHg`);
+      if (s.average_blood_oxygen_pct) facts.push(`SpO2 trung bình ${s.average_blood_oxygen_pct}%`);
+      if (s.sleep_summary?.sleep_score) facts.push(`điểm giấc ngủ ${s.sleep_summary.sleep_score}/100 trong ${(s.sleep_summary.total_sleep_seconds / 3600).toFixed(1)} giờ`);
+      if (vitalsData.activities?.active_minutes) facts.push(`${vitalsData.activities.active_minutes} phút vận động, ${vitalsData.activities.calories_burned_kcal} kcal`);
+      if (!s.average_blood_pressure?.systolic) prompt += 'Huyết áp: chưa đo.\n';
+      if (!s.sleep_summary?.sleep_score) prompt += 'Giấc ngủ: chưa đo.\n';
+      if (facts.length && vitalsData.metadata?.date) prompt += `Tổng hợp ngày ${vitalsData.metadata.date}: ${facts.join(', ')}.\n`;
+    }
+    if (sessionData?.summary_insights) {
+      const insights = sessionData.summary_insights;
+      if (insights.ai_summary_bullets?.length) prompt += `Phân tích: ${insights.ai_summary_bullets.join('. ')}.\n`;
+      if (insights.alerts?.length) prompt += `Cảnh báo: ${insights.alerts.map(a => a.message).join('. ')}.\n`;
+    }
+    return prompt;
+  }
+
   let prompt = 'You are an extremely friendly, warm health assistant that answers briefly (at most 2-3 sentences). '
     + 'You answer questions about the user\'s vital signs and health. '
     + 'Always reply in English. No markdown, emoji or lists, since the reply will be read aloud. '
     + 'Answer only from these facts. Never make up a number.\n\n';
-
-  const vn = ts => new Date(ts).toLocaleString('en-GB', {
-    timeZone: 'Asia/Ho_Chi_Minh', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-  });
-  const { heart_rate: hr, spo2 } = latestData || {};
   prompt += hr ? `Current heart rate: ${hr.bpm} bpm (${hr.source_device}, ${vn(hr.timestamp)} Vietnam time).\n`
     : 'Current heart rate: not measured.\n';
   prompt += spo2 ? `Current SpO2: ${spo2.spo2_pct}% (${spo2.source_device}, ${vn(spo2.timestamp)} Vietnam time).\n`
@@ -1514,8 +1991,8 @@ async function startAgent() {
     return;
   }
 
-  const systemInstruction = buildSystemInstruction();
-  agentWs = new WebSocket(`${AGENT_WS_URL}?system_instruction=${encodeURIComponent(systemInstruction)}`);
+  const systemInstruction = buildSystemInstruction(currentLang);
+  agentWs = new WebSocket(`${AGENT_WS_URL}?system_instruction=${encodeURIComponent(systemInstruction)}&lang=${encodeURIComponent(currentLang)}`);
   agentWs.binaryType = 'arraybuffer';
   agentWs.onmessage = onAgentMessage;
   agentWs.onclose = () => { if (agentRunning) stopAgent(); };
@@ -1669,7 +2146,7 @@ function setConnectionBadge(connected) {
   const text = document.getElementById('chat-connection-text');
   if (!badge || !text) return;
   badge.className = `chat-connection-badge ${connected ? 'connected' : 'disconnected'}`;
-  text.textContent = connected ? 'Live' : 'Offline';
+  text.textContent = t(connected ? 'voice.live' : 'voice.offline');
 }
 
 function onAgentMessage(ev) {
@@ -1709,7 +2186,7 @@ function onAgentMessage(ev) {
     playPCMChunk(m.data);
     setOrbState('speaking');
   } else if (m.type === 'error') {
-    addAgentBubble(`Error: ${m.text}`, 'bot');
+    addAgentBubble(`${t('chat.errorPrefix')}${m.text}`, 'bot');
     setOrbState('idle');
   }
 }
