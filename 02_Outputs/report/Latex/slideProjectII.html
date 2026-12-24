@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Đồ án 2 · Giám sát tín hiệu sinh lý</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="slide-assets/reveal/dist/reveal.css">
+<link rel="stylesheet" href="slide-assets/reveal/dist/theme/white.css">
+<link rel="stylesheet" href="slide-assets/fonts/fonts.css">
 <style>
 :root{--navy:#032B91;--blue:#1488DB;--blue-text:#0A6CB5;--ink:#0f172a;--mute:#475569;--line:#e2e8f0;--soft:#f6f8fc}
 .reveal{font-family:"Be Vietnam Pro",system-ui,sans-serif;font-size:30px;color:var(--ink)}
@@ -238,12 +238,14 @@ section.present .pulse{animation:pulse 1.2s ease-in-out 3}@keyframes pulse{50%{o
 <aside class="notes">Tóm lại, em đã xây dựng được hệ thống chạy từ cảm biến đến trợ lý giọng nói, trên một Raspberry Pi 4 và có bản mở rộng trên AWS. Hướng tiếp theo là đo hiệu năng trên Pi, đánh giá EEG trên nhiều người hơn và cá nhân hóa ngưỡng. Em xin cảm ơn thầy cô và mong nhận góp ý.</aside>
 </section>
 </div></div>
-<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
+<script src="slide-assets/reveal/dist/reveal.js"></script>
+<script src="slide-assets/reveal/plugin/notes/notes.js"></script>
+<script src="slide-assets/reveal/plugin/math/math.js"></script>
 <script>
+// the live dashboard needs a network; show a screenshot without one
+if (!navigator.onLine) document.querySelector('.frame').innerHTML = '<img src="figures/web-ecg-phien.png" alt="Ảnh chụp Web Dashboard">';
 Reveal.initialize({width: 1280, height: 720, margin: 0.04, hash: true, center: false, slideNumber: 'c/t',
-  transition: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'fade', katex: {version: '0.16.11'}, plugins: [RevealNotes, RevealMath.KaTeX]});
+  transition: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'fade', katex: {local: 'slide-assets/katex'}, plugins: [RevealNotes, RevealMath.KaTeX]});
 </script>
 </body>
 </html>
