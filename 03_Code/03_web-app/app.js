@@ -67,10 +67,8 @@ const I18N = {
     'header.voice': 'Trợ lý giọng nói',
     'kpi.hr': 'Nhịp tim',
     'kpi.spo2': 'Oxy máu',
-    'kpi.healthScore': 'Điểm sức khỏe',
     'kpi.sessionsCount': 'Phiên đã ghi',
     'kpi.sessionsMeta': 'Tổng số phiên trong hệ thống',
-    'kpi.scoreMeta': 'Phiên gần nhất · {ts}',
     'unit.sessions': 'phiên',
     'kpi.sleepScore': 'Điểm giấc ngủ',
     'kpi.eegAlpha': 'Sóng Alpha',
@@ -125,7 +123,6 @@ const I18N = {
     'table.duration': 'Thời lượng',
     'table.hr': 'HR TB',
     'table.spo2': 'SpO₂',
-    'table.score': 'Điểm',
     'table.archive': 'Lưu trữ',
     'table.loading': 'Đang tải các phiên đo...',
     'table.empty': 'Chưa có phiên đo nào',
@@ -145,6 +142,9 @@ const I18N = {
     'insights.archive': '<strong>Lưu trữ &amp; độ phủ:</strong> {s3}/{total} phiên đã sao lưu S3 gzip; {eeg} phiên có dữ liệu EEG Muse 2.',
     'insights.unmeasured': '<strong>Chỉ số chưa đo:</strong> HRV (H303 lặp RR ở 2 Hz) được ẩn để tránh hiển thị số giả.',
     'eeg.picker': 'Phiên đo:',
+    'cmp.title': 'So với mức thường của bạn (các phiên trước)',
+    'cmp.none': 'Chưa đủ phiên trước đó để so sánh',
+    'cmp.hr': 'Nhịp tim',
     'hr.sessionTitle': 'Nhịp tim trong phiên',
     'eeg.hrOnly': 'Chỉ HR',
     'eeg.seriesTitle': 'Sóng não EEG qua đêm',
@@ -312,10 +312,8 @@ const I18N = {
     'header.voice': 'Voice Assistant',
     'kpi.hr': 'Heart Rate',
     'kpi.spo2': 'Blood Oxygen',
-    'kpi.healthScore': 'Health Score',
     'kpi.sessionsCount': 'Recorded Sessions',
     'kpi.sessionsMeta': 'Total sessions recorded',
-    'kpi.scoreMeta': 'Latest session · {ts}',
     'unit.sessions': 'sessions',
     'kpi.sleepScore': 'Sleep Score',
     'kpi.eegAlpha': 'EEG Alpha',
@@ -370,7 +368,6 @@ const I18N = {
     'table.duration': 'Duration',
     'table.hr': 'Avg HR',
     'table.spo2': 'SpO₂',
-    'table.score': 'Score',
     'table.archive': 'Archive',
     'table.loading': 'Loading sessions...',
     'table.empty': 'No sessions found',
@@ -390,6 +387,9 @@ const I18N = {
     'insights.archive': '<strong>Archive &amp; Coverage:</strong> {s3}/{total} sessions backed up to S3 gzip; {eeg} include Muse 2 EEG band summaries.',
     'insights.unmeasured': '<strong>Unmeasured Signal:</strong> HRV (H303 repeats RR at 2 Hz) is intentionally omitted to avoid fabricated data.',
     'eeg.picker': 'Session:',
+    'cmp.title': 'Versus your usual (earlier sessions)',
+    'cmp.none': 'Not enough earlier sessions to compare',
+    'cmp.hr': 'Heart rate',
     'hr.sessionTitle': 'Heart rate during session',
     'eeg.hrOnly': 'HR only',
     'eeg.seriesTitle': 'Overnight EEG Brainwaves',
@@ -1495,33 +1495,13 @@ function renderOverview() {
     setPill(document.getElementById('ov-third-status'), 'neutral', t('status.noData'));
   }
 
-  // 4. Health Score / Recorded Sessions KPI
-  const scoreVal = Number(
-    edgeAnalysis?.session_scores?.find(s => s.valid)?.score_vitals
-    || sessionData?.summary_insights?.overall_score
-    || 0
+  // 4. Recorded Sessions KPI
+  document.getElementById('ov-score').textContent = sessionsList.length;
+  setPill(
+    document.getElementById('ov-score-status'),
+    sessionsList.length > 0 ? 'info' : 'neutral',
+    sessionsList.length > 0 ? (isPiMode() ? 'Pi 4' : 'AWS') : t('status.noData')
   );
-  if (scoreVal > 0) {
-    document.getElementById('ov-score-label').textContent = t('kpi.healthScore');
-    document.getElementById('ov-score').textContent = Math.round(scoreVal);
-    document.getElementById('ov-score-unit').textContent = '/100';
-    document.getElementById('ov-score-meta').textContent = t('kpi.scoreMeta', {
-      ts: formatVNTime(sessionData?.metadata?.timestamp_start),
-    });
-    const cls = scoreVal >= 75 ? 'normal' : (scoreVal >= 50 ? 'warning' : 'critical');
-    const lbl = scoreVal >= 75 ? t('status.good') : (scoreVal >= 50 ? t('status.fair') : t('status.low'));
-    setPill(document.getElementById('ov-score-status'), cls, lbl);
-  } else {
-    document.getElementById('ov-score-label').textContent = t('kpi.sessionsCount');
-    document.getElementById('ov-score').textContent = sessionsList.length;
-    document.getElementById('ov-score-unit').textContent = t('unit.sessions');
-    document.getElementById('ov-score-meta').textContent = t('kpi.sessionsMeta');
-    setPill(
-      document.getElementById('ov-score-status'),
-      sessionsList.length > 0 ? 'info' : 'neutral',
-      sessionsList.length > 0 ? (isPiMode() ? 'Pi 4' : 'AWS') : t('status.noData')
-    );
-  }
 
   renderSessionSnapshot(eegSession || sessionData);
   renderRecentSessionsTable();
@@ -1831,7 +1811,7 @@ function renderRecentSessionsTable() {
 
   badge.textContent = String(sessionsList.length);
   if (!sessionsList.length) {
-    tbody.innerHTML = `<tr class="non-clickable"><td colspan="8" class="empty-cell">${esc(t('table.empty'))}</td></tr>`;
+    tbody.innerHTML = `<tr class="non-clickable"><td colspan="7" class="empty-cell">${esc(t('table.empty'))}</td></tr>`;
     return;
   }
 
@@ -1841,7 +1821,6 @@ function renderRecentSessionsTable() {
     const v = si.average_vitals || {};
     const hr = Number(v.heart_rate_bpm || 0);
     const spo2 = Number(v.spo2_pct || 0);
-    const score = Number(si.overall_score || 0);
     const devices = (m.devices || []).map(d => d === 'magene_h303' ? 'H303' : d === 'muse2' ? 'Muse 2' : d === 'yuwell_yx110' ? 'YX110' : d).join(', ') || '—';
     const archive = m.raw_data_s3_key
       ? '<span class="status-pill normal">S3</span>'
@@ -1854,7 +1833,6 @@ function renderRecentSessionsTable() {
         <td class="num">${esc(formatDuration(m.duration_seconds))}</td>
         <td class="num">${hr > 0 ? `${hr} bpm` : '—'}</td>
         <td class="num">${spo2 > 0 ? `${spo2}%` : '—'}</td>
-        <td class="num">${score > 0 ? score : '—'}</td>
         <td>${archive}</td>
       </tr>`;
   }).join('');
@@ -1980,6 +1958,7 @@ function renderSessionPicker(active) {
     return;
   }
   bar.hidden = false;
+  document.getElementById('session-compare').textContent = compareToBaseline(active);
   chips.innerHTML = sessionsList.map((s, idx) => {
     const isAct = s.metadata?.session_id === active.metadata?.session_id;
     const tag = hasEegData(s) ? 'EEG' : t('eeg.hrOnly');
@@ -1992,6 +1971,26 @@ function renderSessionPicker(active) {
       rerenderCurrentView();
     });
   });
+}
+
+// Numbers only: no activity labels, so no judgement about why a value differs.
+function compareToBaseline(session) {
+  const earlier = sessionsList.filter(s => Date.parse(s.metadata?.timestamp_start) < Date.parse(session.metadata?.timestamp_start));
+  const vital = key => s => Number(s.summary_insights?.average_vitals?.[key]);
+  const band = key => s => Number(s.summary_insights?.average_eeg?.[key]) * 100;
+  const metrics = [
+    [t('cmp.hr'), vital('heart_rate_bpm'), ' bpm'],
+    ['SpO₂', vital('spo2_pct'), '%'],
+    ...['delta', 'theta', 'alpha', 'beta'].map(k => [k[0].toUpperCase() + k.slice(1), band(k), '%']),
+  ];
+  const parts = metrics.map(([label, get, unit]) => {
+    const now = get(session);
+    const past = earlier.map(get).filter(v => v > 0);
+    if (!(now > 0) || past.length < 2) return null; // one earlier value is not a "usual" level
+    const diff = now - past.reduce((x, y) => x + y, 0) / past.length;
+    return `${label} ${+now.toFixed(1)}${unit} (${diff >= 0 ? '+' : ''}${diff.toFixed(1)})`;
+  }).filter(Boolean);
+  return parts.length ? `${t('cmp.title')}: ${parts.join(' · ')}` : t('cmp.none');
 }
 
 // Spot readings taken while the session was running.

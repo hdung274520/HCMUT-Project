@@ -249,6 +249,7 @@
           <div class="picker-bar" id="session-picker" hidden>
             <span class="picker-label" data-i18n="eeg.picker">Phiên đo:</span>
             <div class="picker-chips" id="session-chips"></div>
+            <div class="picker-label" id="session-compare" style="flex-basis:100%"></div>
           </div>
 
           <!-- OVERVIEW PANEL (General Assessment) -->
@@ -263,15 +264,15 @@
                         <path d="M12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2z"/>
                       </svg>
                     </span>
-                    <span id="ov-score-label" data-i18n="kpi.healthScore">Điểm sức khỏe</span>
+                    <span id="ov-score-label" data-i18n="kpi.sessionsCount">Số phiên đo</span>
                   </span>
                   <span class="status-pill neutral" id="ov-score-status">—</span>
                 </div>
                 <div class="kpi-value-row">
                   <span class="kpi-value" id="ov-score">—</span>
-                  <span class="kpi-unit" id="ov-score-unit">/100</span>
+                  <span class="kpi-unit" id="ov-score-unit" data-i18n="unit.sessions">phiên</span>
                 </div>
-                <div class="kpi-meta" id="ov-score-meta">Đang chờ dữ liệu</div>
+                <div class="kpi-meta" id="ov-score-meta" data-i18n="kpi.sessionsMeta">Đang chờ dữ liệu</div>
               </article>
 
               <article class="kpi-card" id="stat-card-hr">
@@ -386,7 +387,6 @@
                       <th class="num" data-i18n="table.duration">Thời lượng</th>
                       <th class="num" data-i18n="table.hr">HR TB</th>
                       <th class="num" data-i18n="table.spo2">SpO₂</th>
-                      <th class="num" data-i18n="table.score">Điểm</th>
                       <th data-i18n="table.archive">Lưu trữ</th>
                     </tr>
                   </thead>
@@ -770,6 +770,6 @@
   </div>
 
   <script src="config.js"></script>
-  <script src="app.js?v=34"></script>
+  <script src="app.js?v=35"></script>
 </body>
 </html>

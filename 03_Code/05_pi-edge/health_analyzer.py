@@ -466,11 +466,7 @@ def generate_report(
         )
         if valid_sessions:
             latest = valid_sessions[0]
-            sc = compute_overall_score(latest, spo2_mean=spo2_mean)
-            bullets.append(
-                f"Phiên gần nhất ({latest['session_id']}): nhịp tim {latest['heart_rate_bpm']} bpm, "
-                f"điểm overall_score = {sc['score_vitals']}/100 (Vitals-only)."
-            )
+            bullets.append(f"Phiên gần nhất ({latest['session_id']}): nhịp tim {latest['heart_rate_bpm']} bpm.")
         if det["spo2_range"]:
             bullets.append(
                 f"SpO₂ YX110: {det['spo2_range'][0]}–{det['spo2_range'][1]}% (TB {det['spo2_mean']}%), "
@@ -490,11 +486,7 @@ def generate_report(
         )
         if valid_sessions:
             latest = valid_sessions[0]
-            sc = compute_overall_score(latest, spo2_mean=spo2_mean)
-            bullets.append(
-                f"Latest session ({latest['session_id']}): HR {latest['heart_rate_bpm']} bpm, "
-                f"overall_score = {sc['score_vitals']}/100 (Vitals-only)."
-            )
+            bullets.append(f"Latest session ({latest['session_id']}): HR {latest['heart_rate_bpm']} bpm.")
         if det["spo2_range"]:
             bullets.append(
                 f"YX110 SpO₂: {det['spo2_range'][0]}–{det['spo2_range'][1]}% (mean {det['spo2_mean']}%), "
@@ -519,7 +511,6 @@ def generate_report(
         "pulse_range_bpm": det["pulse_range"],
         "pulse_mean_bpm": det["pulse_mean"],
         "episodes": det["episodes"],
-        "latest_score": session_scores[0] if session_scores else None,
     }
 
     llm_commentary = None
