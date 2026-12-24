@@ -27,6 +27,15 @@ for start in (1000, 900, 800):
     PHASES += [("rest", 120, "NGHỈ", "Mở mắt nhìn một điểm, không suy nghĩ gì nhiều."),
                ("math", 120, "TÍNH NHẨM", f"Lấy {start} trừ 7 liên tiếp. Tính trong đầu, KHÔNG nói, mở mắt.")]
 
+GUIDE = """HƯỚNG DẪN
+1. Sạc Muse 2, bật máy. Bật Bluetooth máy tính, tắt app Muse trên điện thoại.
+2. Đeo Muse: điện cực trán áp sát da, hai đầu gọng nằm sau tai, vén tóc ra.
+3. Chờ cả 4 ô bên dưới chuyển xanh. Ô đỏ: chỉnh lại gọng, lau da hoặc làm ẩm nhẹ điện cực.
+4. Ngồi chỗ yên tĩnh, bấm "Bắt đầu đo" rồi làm theo chữ lớn (bíp = đổi pha).
+     NGHỈ: mở mắt nhìn một điểm.    TÍNH NHẨM: trừ 7 liên tiếp trong đầu.
+5. Trong lúc đo: không nói, không nhai, không nghiến răng, hạn chế cử động.
+6. Khi hiện "XONG": gửi lại file muse_....jsonl theo đường dẫn trên màn hình."""
+
 # Written by the BLE thread, read by the window.
 state = {"title": "ĐANG TÌM MUSE...", "text": "Bật Muse và tắt app Muse trên điện thoại.",
          "left": None, "phase": None, "ready": False}
@@ -70,8 +79,7 @@ async def record():
         for cmd in ("h", "p50", "s", "d"):
             await command(client, cmd)
         state.update(title="ĐÃ KẾT NỐI", ready=True,
-                     text="Đeo sát trán và sau tai, vuốt tóc khỏi điện cực.\n"
-                          "Đợi 4 ô tín hiệu chuyển xanh rồi bấm Bắt đầu.")
+                     text="Đợi 4 ô tín hiệu chuyển xanh rồi bấm Bắt đầu.")
         while not start_pressed.is_set():
             if not client.is_connected:
                 raise RuntimeError("Mất kết nối Muse. Mở lại chương trình.")
@@ -105,17 +113,20 @@ def ble_thread():  # a separate thread also keeps bleak working next to a GUI on
 def main():
     root = tk.Tk()
     root.title("Đo EEG - Muse 2")
-    root.geometry("760x480")
+    root.geometry("820x640")
     title = tk.Label(root, font=("Arial", 40, "bold"))
     title.pack(pady=(30, 10))
     text = tk.Label(root, font=("Arial", 17), wraplength=700, justify="center")
     text.pack(padx=20)
+    guide = tk.Label(root, text=GUIDE, font=("Arial", 13), justify="left")
+    guide.pack(padx=20, pady=(15, 0))
     clock = tk.Label(root, font=("Arial", 64))
     clock.pack(expand=True)
 
     def start():
         start_pressed.set()
         button.config(state="disabled")
+        guide.pack_forget()  # leave only the current task on screen while recording
 
     button = tk.Button(root, text="Bắt đầu đo (13 phút)", font=("Arial", 16), command=start, state="disabled")
     button.pack(pady=10)
