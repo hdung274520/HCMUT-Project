@@ -1,8 +1,8 @@
 # T1 — Khảo sát model phát hiện bất thường nhịp tim, SpO₂ và sinh báo cáo tự động
 
 - **Bối cảnh:** Thực hiện theo góp ý của GVHD ngày 17/11 và 24/11: dùng các model có sẵn (nhóm chuỗi thời gian / phát hiện bất thường và nhóm LLM) để phát hiện xu hướng, điểm bất thường trên dữ liệu thật **Magene H303 + Yuwell YX110** trên AWS và viết báo cáo, **chưa đưa dữ liệu EEG của Muse 2 vào**.
-- **Mã nguồn thực nghiệm:** [benchmark_w48.py](../03_Code/05_vitals-analysis/benchmark_w48.py)
-- **Dữ liệu & kết quả lưu tại:** `03_Code/05_vitals-analysis/data/` và `03_Code/05_vitals-analysis/results/`
+- **Mã nguồn thực nghiệm:** [benchmark_w48.py](../03_Code/04_vitals-analysis/benchmark_w48.py)
+- **Dữ liệu & kết quả lưu tại:** `03_Code/04_vitals-analysis/data/` và `03_Code/04_vitals-analysis/results/`
 
 ---
 
@@ -103,7 +103,7 @@ Mỗi LLM được thử ở 2 chế độ:
 
 ## 4. Báo cáo mẫu tốt nhất (kèm kiểm chứng thực tế)
 
-Dưới đây là kết quả sinh trực tiếp từ **`Qwen/Qwen2.5-1.5B-Instruct`** (nạp từ cache cục bộ hết ~1,5 s, `max_new_tokens=360`) nhận đầu vào JSON sạch từ tổ hợp `Clinical-Thresholds + Chronos-Bolt-Tiny` (`03_Code/05_vitals-analysis/results/best_sample_reports.json`):
+Dưới đây là kết quả sinh trực tiếp từ **`Qwen/Qwen2.5-1.5B-Instruct`** (nạp từ cache cục bộ hết ~1,5 s, `max_new_tokens=360`) nhận đầu vào JSON sạch từ tổ hợp `Clinical-Thresholds + Chronos-Bolt-Tiny` (`03_Code/04_vitals-analysis/results/best_sample_reports.json`):
 
 ### Mẫu A — Trên dữ liệu thật trên AWS (Suite A, 92,99 s, 203 token)
 

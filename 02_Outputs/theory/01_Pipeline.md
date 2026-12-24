@@ -104,14 +104,14 @@ flowchart LR
 
 - **Triển khai:** chạy 2 container Docker (`ollama` + `agent`) trên EC2 `m7i-flex.large` (2 vCPU, 8 GB RAM, chỉ bật khi dùng/demo, `restart: unless-stopped`). Mở HTTPS/WSS công khai qua **Tailscale Funnel**, không mở cổng Internet trên tường lửa EC2.
 - **Luồng xử lý một lượt nói:**
-  1. Trình duyệt dựng sẵn **system prompt dạng liệt kê sự thật (Prompt B)** từ dữ liệu AWS (`buildSystemInstruction()` trong [app.js](file:///home/hdung274520/HCMUT-Project/03_Code/04_web-app/app.js#L194-L250)), kể cả ghi rõ `"Blood pressure: not measured"`, rồi gửi qua WebSocket `/ws`.
+  1. Trình duyệt dựng sẵn **system prompt dạng liệt kê sự thật (Prompt B)** từ dữ liệu AWS (`buildSystemInstruction()` trong [app.js](file:///home/hdung274520/HCMUT-Project/03_Code/03_web-app/app.js#L194-L250)), kể cả ghi rõ `"Blood pressure: not measured"`, rồi gửi qua WebSocket `/ws`.
   2. `server.py` kiểm tra header `Origin` theo `ALLOWED_ORIGINS` (cho phép GitHub Pages, `localhost:5500`, host EC2), nhận âm thanh PCM16 `16 kHz` và phát hiện lượt nói bằng VAD.
   3. **STT:** `faster-distil-whisper-small.en` (`int8`, `beam_size=1`, `initial_prompt="SpO2, heart rate, HRV, blood oxygen, sleep score, EEG."`).
   4. **LLM:** `qwen2.5:1.5b` qua Ollama (`OLLAMA_KEEP_ALIVE=-1` giữ sẵn trong RAM; đạt 9/9 câu đúng trong kiểm thử chống bịa số Tuần 46).
   5. **TTS:** Piper (`en_US-amy-medium`, ONNX).
 - **Hiệu năng đo thực tế (Tuần 47, 10 câu trên EC2):** trung vị **`4,34 s/lượt`** (STT `2,49 s`, LLM `1,64 s`, TTS `0,23 s`), nhận dạng đúng `9/10` câu. Khi EC2 tắt, Web trên Pages kiểm tra `/api/config` (timeout `3 s`) và tự ẩn nút micro.
 
-### 2.5. Phân tích bất thường & Báo cáo tự động (`03_Code/05_vitals-analysis/`, Tuần 48 T1)
+### 2.5. Phân tích bất thường & Báo cáo tự động (`03_Code/04_vitals-analysis/`, Tuần 48 T1)
 
 Trên dữ liệu thật AWS (5 phiên H303, 543 số đo YX110, chưa dùng EEG), kiến trúc đề xuất xin ý kiến GVHD là:
 
@@ -131,16 +131,18 @@ Trên dữ liệu thật AWS (5 phiên H303, 543 số đo YX110, chưa dùng EEG
 | Số bảng DynamoDB & MQTT | 5 bảng + AWS IoT Core MQTT | 3 bảng + S3 `RawDataBucket` (không MQTT) | Làm theo lát cắt dọc tối giản, bỏ thành phần chưa có dữ liệu thật |
 | Định tuyến API | `/daily-vitals`, `/profile`, `/assistant-logs`; `/sessions` trả presigned URL | `/vitals/daily`, `/vitals/latest`, `/sessions/raw-url` riêng | Gọn nhẹ, khớp trực tiếp với nhu cầu của Web và `upload.py` |
 | Xác thực & bảo mật | Cognito + chứng chỉ IoT Core | `POST` dùng `x-api-key`, `GET` công khai, `/ws` kiểm tra `Origin` | Cho phép GitHub Pages chạy dữ liệu thật mà không lộ khóa *(đã thử rồi gỡ Cognito ở Tuần 47)* |
-| Phạm vi giấc ngủ & thư mục | Dự kiến `03_mobile-app/`, `06_Models/`, `07_Experiments/` | Đề xuất **không làm** phân giai đoạn giấc ngủ (T2); thêm `03_Code/05_vitals-analysis/` | Muse 2 pin ~4–5 h, YX110 spot-check, không có nhãn PSG chuẩn |
+| Phạm vi giấc ngủ & thư mục | Dự kiến `03_mobile-app/`, `06_Models/`, `07_Experiments/` | Đề xuất **không làm** phân giai đoạn giấc ngủ (T2); thêm `03_Code/04_vitals-analysis/` | Muse 2 pin ~4–5 h, YX110 spot-check, không có nhãn PSG chuẩn |
 
 ---
 
-## 4. Hướng mở rộng: Chế độ Độc lập trên Raspberry Pi 4 *(dự kiến, chưa triển khai)*
+## 4. Chế độ Độc lập trên Raspberry Pi 4 (`03_Code/05_pi-edge/`)
 
-Để không phụ thuộc 100% vào AWS/EC2 khi mất mạng hoặc khi cần tiết kiệm credit, hệ thống có thể bổ sung chế độ **Standalone / Dual-mode** ngay trên Raspberry Pi 4 (4 GB RAM):
+Để kết thúc đồ án với phiên bản chạy **hoàn toàn trên Raspberry Pi 4 (4 GB RAM, ARM64)** mà không phụ thuộc 100% vào AWS/EC2, thư mục `03_Code/05_pi-edge/` đóng gói sẵn bản **All-in-One Edge** (giữ nguyên chế độ Cloud AWS song song):
 
-- **Dữ liệu & Web cục bộ (nhẹ, ưu tiên làm trước):** thêm một server FastAPI nhẹ (~120 dòng) trên Pi đọc thẳng `queue.db` (tái sử dụng hàm tổng hợp của `daily.py`), phục vụ 4 route `GET /sessions`, `/measurements`, `/vitals/daily`, `/vitals/latest`, static `03_Code/04_web-app/` và route động `/config.js` trả `API_URL = ''`, `AGENT_URL = ''` qua `tailscale serve`. Khi đó Pi hiển thị dữ liệu ngày tức thì (không chờ cron `00:05`), còn `upload.py` chuyển thành đồng bộ tùy chọn (`SYNC_TO_AWS=0|1`).
-- **Voice Agent cục bộ trên Pi 4 (tùy chọn):** [src/config.py](file:///home/hdung274520/HCMUT-Project/03_Code/01_audio-agent/src/config.py#L42-L45) đã có sẵn profile Pi 4 (`whisper-tiny` + `qwen2.5:0.5b` + `piper`, bỏ `torch`/Silero) chiếm khoảng `1,5–1,8 GB / 4 GB` RAM, độ trễ ước tính `6–11 s/lượt` (đánh đổi thấp hơn EC2 `4,34 s` và nguy cơ `0.5b` bịa số cao hơn). Nếu muốn chạy Voice Agent nhẹ trên Pi mà vẫn bỏ được EC2, có thể dùng cấu hình lai `whisper-tiny` + `gemini-2.5-flash` + `piper` (`< 1 GB` RAM).
+- **`pi_server.py` (FastAPI `:8000`):** đọc trực tiếp `~/sensors/gateway/queue.db`, cung cấp đầy đủ 4 route `GET /sessions`, `/measurements`, `/vitals/daily`, `/vitals/latest` (validate `limit` trả `400`), `/api/analysis`, `/api/health`, `/config.js` động (`EDGE_MODE='pi4'`), phục vụ thẳng `03_Code/03_web-app/` (song ngữ VI/EN) qua Tailscale Serve HTTPS/LAN.
+- **`health_analyzer.py`:** Tier 1 chạy mặc định thuần Python (~`5 ms`, 0 PyTorch) cài đặt phát hiện bất thường **`Clinical-Thresholds + Jump-Guard`**, tính **`overall_score`** (Đề xuất T2 Phương án 1 & 2) và sinh nhận định xác định; Tier 2 (tùy chọn `ENABLE_CHRONOS=1`) ghép thêm **`Chronos-Bolt-Tiny`** và tóm tắt qua **Ollama cục bộ**.
+- **Voice Agent cục bộ trên Pi 4:** dùng cấu hình nhẹ (`faster-whisper` `tiny` + Ollama `qwen2.5:0.5b` + Piper `vi_VN-vais1000-medium` / `en_US-amy-medium`, bỏ `torch`/Silero), ngân sách khoảng `1,5–1,8 GB / 4 GB` RAM, độ trễ ước tính `6–11 s/lượt`.
+- **Chuyển chế độ Offline/Dual-Mode:** [upload.py](file:///home/hdung274520/HCMUT-Project/04_Data/gateway/upload.py) hỗ trợ `SYNC_TO_AWS=0` để tắt đồng bộ lên AWS khi chạy thuần Pi 4.
 
 ---
 
@@ -161,8 +163,9 @@ HCMUT-Project/
 │   ├── validate_schemas.py          # Kiểm tra schema & đồng bộ 2 bản (chạy trên CI)
 │   ├── 01_audio-agent/              # Voice Agent FastAPI + Docker Compose (EC2)
 │   ├── 02_aws-services/             # AWS SAM (API Gateway, 3 Lambda, 3 DynamoDB, S3)
-│   ├── 04_web-app/                  # Web Dashboard (HTML/CSS/JS thuần, GitHub Pages)
-│   └── 05_vitals-analysis/          # Script & kết quả benchmark T1 Tuần 48
+│   ├── 03_web-app/                  # Web Dashboard (HTML/CSS/JS thuần, GitHub Pages, VI/EN)
+│   ├── 04_vitals-analysis/          # Script & kết quả benchmark T1 Tuần 48
+│   └── 05_pi-edge/                  # Bản All-in-One Edge chạy trên Raspberry Pi 4 (API + Models + Voice)
 └── 04_Data/
     ├── gateway/                     # gateway.py, features.py, session.py, upload.py
     ├── muse2/                       # decode.py & dashboard kiểm thử Muse 2

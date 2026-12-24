@@ -1,0 +1,13 @@
+# Lean dependencies for Raspberry Pi 4 (ARM64, 4 GB RAM).
+# Deliberately excludes PyTorch/Silero/pandas/matplotlib to stay under 2 GB RAM.
+fastapi>=0.110
+uvicorn>=0.29
+websockets>=12.0
+python-dotenv>=1.0.1
+requests>=2.31
+numpy>=1.26,<2.2
+faster-whisper>=1.0.3
+piper-tts>=1.2.0
+onnxruntime>=1.17
+webrtcvad-wheels>=2.0.14
+soundfile>=0.12.1

@@ -146,4 +146,7 @@ def main(db, sessions_dir=SESSIONS_DIR):
 
 
 if __name__ == "__main__":
-    main(sqlite3.connect(Path(__file__).parent / "queue.db"))
+    if os.environ.get("SYNC_TO_AWS", "1").strip() == "0":
+        print("SYNC_TO_AWS=0: standalone Pi mode, skipping AWS upload")
+    else:
+        main(sqlite3.connect(Path(__file__).parent / "queue.db"))

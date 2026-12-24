@@ -2,30 +2,30 @@
   "$schema": "../../../04_Data/schemas/user_profile_schema.json",
   "metadata": {
     "user_id": "user-hdung-001",
-    "updated_at": "2026-06-30T09:00:00+07:00"
+    "updated_at": "2026-12-24T11:32:00+07:00"
   },
   "demographics": {
-    "age": 24,
+    "age": 21,
     "gender": "male",
-    "height_cm": 172,
-    "weight_kg": 68,
+    "height_cm": 167,
+    "weight_kg": 85,
     "calculated_metrics": {
-      "bmi": 22.99,
-      "bmr_kcal": 1725
+      "bmi": 30.48,
+      "bmr_kcal": 1794
     }
   },
   "physiological_baselines": {
-    "max_heart_rate": 196,
+    "max_heart_rate": 199,
     "resting_heart_rate": {
       "min": 58,
       "max": 72,
       "avg": 65
     },
     "target_heart_rate_zones": {
-      "warm_up": { "min": 98, "max": 118 },
-      "fat_burn": { "min": 118, "max": 137 },
-      "aerobic": { "min": 137, "max": 157 },
-      "anaerobic": { "min": 157, "max": 176 }
+      "warm_up": { "min": 100, "max": 119 },
+      "fat_burn": { "min": 119, "max": 139 },
+      "aerobic": { "min": 139, "max": 159 },
+      "anaerobic": { "min": 159, "max": 179 }
     },
     "blood_pressure_baseline": {
       "systolic": 118,

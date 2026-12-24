@@ -31,11 +31,17 @@ const I18N = {
     'sync.connecting': 'Đang kết nối...',
     'sync.sample': 'Dữ liệu mẫu',
     'sync.aws': 'Đồng bộ AWS · {n} phiên',
+    'sync.piEdge': 'Pi 4 cục bộ · {n} phiên',
     'sync.voiceOff': 'Trợ lý tắt',
     'sync.error': 'Lỗi kết nối',
+    'sync.piError': 'Không kết nối được Pi 4',
     'sync.refresh': 'Làm mới',
+    'mode.cfgTitle': 'Cấu hình địa chỉ Pi 4 (hiện tại: {url})',
+    'mode.promptUrl': 'Nhập URL HTTPS/HTTP của Raspberry Pi 4 (để trống để dùng mặc định: {def}):',
+    'mode.sameOrigin': 'cùng máy chủ hiện tại',
     'header.loading': 'ĐANG TẢI',
     'header.online': 'TRỰC TUYẾN',
+    'header.piEdge': 'PI 4 CỤC BỘ',
     'header.demo': 'DỮ LIỆU MẪU',
     'header.error': 'LỖI DỮ LIỆU',
     'header.voice': 'Trợ lý giọng nói',
@@ -69,6 +75,7 @@ const I18N = {
     'hr.dailyBadge': 'Theo ngày',
     'hr.trendTitle': 'Xu hướng nhịp tim theo phiên',
     'hr.trendSub': 'BPM trung bình các phiên AWS · nét đứt ngưỡng nghỉ 100 bpm',
+    'hr.trendSubPi': 'BPM trung bình các phiên Pi 4 · nét đứt ngưỡng nghỉ 100 bpm',
     'hr.sessionsBadge': '{n} phiên',
     'hr.dataset': 'Nhịp tim (bpm)',
     'hr.upperRef': 'Ngưỡng nghỉ trên (100 bpm)',
@@ -103,6 +110,11 @@ const I18N = {
     'insights.sampleAi': 'AI mẫu',
     'insights.sessionAi': 'AI phiên đo',
     'insights.liveRules': 'Quy tắc trực tiếp',
+    'insights.piModel': 'Mô hình Pi 4',
+    'insights.askOllama': 'Tóm tắt Ollama',
+    'insights.loadingLlm': 'Đang chạy Ollama...',
+    'insights.llmPrefix': '<strong>Ollama (qwen2.5:0.5b):</strong> ',
+    'insights.llmErrPrefix': '<strong>Ollama chưa sẵn sàng:</strong> ',
     'insights.hr': '<strong>Nhịp tim {hr} bpm ({st}):</strong> đo qua {dev} lúc {ts}.',
     'insights.spo2': '<strong>SpO₂ {sp}% ({st}):</strong> đo spot qua {dev} lúc {ts}.',
     'insights.archive': '<strong>Lưu trữ &amp; độ phủ:</strong> {s3}/{total} phiên đã sao lưu S3 gzip; {eeg} phiên có dữ liệu EEG Muse 2.',
@@ -226,11 +238,17 @@ const I18N = {
     'sync.connecting': 'Connecting...',
     'sync.sample': 'Sample dataset',
     'sync.aws': 'AWS synced · {n} sessions',
+    'sync.piEdge': 'Pi 4 local · {n} sessions',
     'sync.voiceOff': 'Voice off',
     'sync.error': 'Connection error',
+    'sync.piError': 'Pi 4 unreachable',
     'sync.refresh': 'Refresh',
+    'mode.cfgTitle': 'Configure Pi 4 URL (current: {url})',
+    'mode.promptUrl': 'Enter Raspberry Pi 4 HTTPS/HTTP URL (leave blank for default: {def}):',
+    'mode.sameOrigin': 'current host',
     'header.loading': 'LOADING',
     'header.online': 'ONLINE',
+    'header.piEdge': 'PI 4 EDGE',
     'header.demo': 'DEMO DATA',
     'header.error': 'DATA ERROR',
     'header.voice': 'Voice Assistant',
@@ -264,6 +282,7 @@ const I18N = {
     'hr.dailyBadge': 'Daily Log',
     'hr.trendTitle': 'Session Heart Rate Trend',
     'hr.trendSub': 'Mean BPM across recorded AWS sessions · dashed upper resting bound 100 bpm',
+    'hr.trendSubPi': 'Mean BPM across local Pi 4 sessions · dashed upper resting bound 100 bpm',
     'hr.sessionsBadge': '{n} Sessions',
     'hr.dataset': 'Heart Rate (bpm)',
     'hr.upperRef': 'Resting Upper (100 bpm)',
@@ -298,6 +317,11 @@ const I18N = {
     'insights.sampleAi': 'Sample AI',
     'insights.sessionAi': 'Session AI',
     'insights.liveRules': 'Live Rules',
+    'insights.piModel': 'Pi 4 Model',
+    'insights.askOllama': 'Ollama Summary',
+    'insights.loadingLlm': 'Running Ollama...',
+    'insights.llmPrefix': '<strong>Ollama (qwen2.5:0.5b):</strong> ',
+    'insights.llmErrPrefix': '<strong>Ollama unavailable:</strong> ',
     'insights.hr': '<strong>Heart Rate {hr} bpm ({st}):</strong> measured via {dev} at {ts}.',
     'insights.spo2': '<strong>SpO₂ {sp}% ({st}):</strong> spot reading via {dev} at {ts}.',
     'insights.archive': '<strong>Archive &amp; Coverage:</strong> {s3}/{total} sessions backed up to S3 gzip; {eeg} include Muse 2 EEG band summaries.',
@@ -440,6 +464,7 @@ let selectedSession = null;
 let recentMeasurements = [];
 let alertsData = null;
 let latestData = null;
+let edgeAnalysis = null;
 let activePanel = 'overview';
 let loadState = 'loading'; // loading | online | demo | error
 let voiceOff = false;
@@ -576,15 +601,16 @@ function updateStatusLabels() {
     syncDot.className = 'sync-dot demo';
     syncText.textContent = t('sync.sample') + (voiceOff ? ` · ${t('sync.voiceOff')}` : '');
   } else if (loadState === 'online') {
+    const piMode = isPiMode();
     statusPill.className = 'status-pill normal';
-    statusLabel.textContent = t('header.online');
+    statusLabel.textContent = t(piMode ? 'header.piEdge' : 'header.online');
     syncDot.className = 'sync-dot online';
-    syncText.textContent = t('sync.aws', { n: sessionsList.length }) + (voiceOff ? ` · ${t('sync.voiceOff')}` : '');
+    syncText.textContent = t(piMode ? 'sync.piEdge' : 'sync.aws', { n: sessionsList.length }) + (voiceOff ? ` · ${t('sync.voiceOff')}` : '');
   } else if (loadState === 'error') {
     statusPill.className = 'status-pill critical';
     statusLabel.textContent = t('header.error');
     syncDot.className = 'sync-dot error';
-    syncText.textContent = t('sync.error');
+    syncText.textContent = t(isPiMode() ? 'sync.piError' : 'sync.error');
   } else {
     statusPill.className = 'status-pill neutral';
     statusLabel.textContent = t('header.loading');
@@ -614,6 +640,7 @@ function applyLanguage(lang, rerender = true) {
 
   setHeaderDate();
   panelHeading.textContent = t(`nav.${activePanel}`);
+  updateModeToggleUI();
   updateStatusLabels();
   renderChatWelcome();
   if (!agentRunning) statusText.textContent = t('status.idle');
@@ -624,6 +651,12 @@ function applyLanguage(lang, rerender = true) {
     updateConnectedSensors();
     rerenderCurrentView();
     updateAlertBadge();
+    if (isPiMode()) {
+      api(`/api/analysis?lang=${encodeURIComponent(currentLang)}`).then(res => {
+        edgeAnalysis = res;
+        if (activePanel === 'overview') renderInsights();
+      }).catch(() => {});
+    }
   }
 }
 
@@ -677,6 +710,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupChat();
   setupSidebar();
   applyLanguage(currentLang, false);
+  updateModeToggleUI();
+
+  document.querySelectorAll('#mode-toggle .mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      switchBackendMode(btn.dataset.mode);
+    });
+  });
+
+  document.getElementById('pi-url-btn')?.addEventListener('click', () => {
+    const defLabel = DEFAULT_PI_URL || t('mode.sameOrigin');
+    const val = window.prompt(t('mode.promptUrl', { def: defLabel }), customPiUrl || DEFAULT_PI_URL);
+    if (val === null) return;
+    const trimmed = val.trim();
+    if (!trimmed) {
+      customPiUrl = '';
+      try { localStorage.removeItem('health_dashboard_pi_url'); } catch (_) { /* ignore */ }
+    } else {
+      const normalized = (/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`).replace(/\/+$/, '');
+      customPiUrl = normalized;
+      try { localStorage.setItem('health_dashboard_pi_url', normalized); } catch (_) { /* ignore */ }
+    }
+    switchBackendMode('pi4', true);
+  });
 
   document.querySelectorAll('#lang-toggle .lang-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -707,10 +763,93 @@ function setHeaderDate() {
   });
 }
 
-// ========== Data Loading ==========
-const api = path => fetch(`${API_URL}${path}`)
-  .then(r => { if (!r.ok) throw new Error(`GET ${path} ${r.status}`); return r.json(); });
-const DEMO = typeof API_URL === 'undefined';
+// ========== Data Loading & Backend Mode Switching ==========
+const AWS_API_URL = typeof API_URL !== 'undefined' ? API_URL : '';
+const AWS_AGENT_URL = typeof AGENT_URL !== 'undefined' ? AGENT_URL : '';
+const DEFAULT_PI_URL = typeof PI_EDGE_URL !== 'undefined' ? PI_EDGE_URL : '';
+const DEFAULT_BACKEND_MODE = (typeof EDGE_MODE !== 'undefined' && EDGE_MODE === 'pi4') ? 'pi4' : 'aws';
+const DEMO = typeof API_URL === 'undefined' && typeof EDGE_MODE === 'undefined';
+
+let backendMode = (() => {
+  try {
+    const saved = localStorage.getItem('health_dashboard_mode');
+    if (saved === 'aws' || saved === 'pi4') return saved;
+  } catch (_) { /* ignore */ }
+  return DEFAULT_BACKEND_MODE;
+})();
+
+let customPiUrl = (() => {
+  try { return (localStorage.getItem('health_dashboard_pi_url') || '').trim(); }
+  catch (_) { return ''; }
+})();
+
+let loadSeq = 0;
+
+function isPiMode() { return !DEMO && backendMode === 'pi4'; }
+function getPiBaseUrl() { return (customPiUrl || DEFAULT_PI_URL).replace(/\/+$/, ''); }
+function getApiBase() { return isPiMode() ? getPiBaseUrl() : AWS_API_URL.replace(/\/+$/, ''); }
+function getAgentBase() {
+  if (isPiMode()) {
+    const pi = getPiBaseUrl();
+    return pi || location.origin;
+  }
+  return (AWS_AGENT_URL || location.origin).replace(/\/+$/, '');
+}
+function getAgentWsUrl() { return getAgentBase().replace(/^http/, 'ws') + '/ws'; }
+
+const api = (path, timeoutMs = 6000) => fetch(`${getApiBase()}${path}`, {
+  signal: AbortSignal.timeout(timeoutMs),
+}).then(r => {
+  if (!r.ok) throw new Error(`GET ${path} ${r.status}`);
+  return r.json();
+});
+
+function updateModeToggleUI() {
+  const wrap = document.getElementById('mode-toggle');
+  if (!wrap) return;
+  wrap.hidden = DEMO;
+  wrap.querySelectorAll('.mode-btn').forEach(btn => {
+    const act = btn.dataset.mode === backendMode;
+    btn.classList.toggle('active', act);
+    btn.setAttribute('aria-pressed', String(act));
+  });
+  const cfgBtn = document.getElementById('pi-url-btn');
+  if (cfgBtn) {
+    const label = t('mode.cfgTitle', { url: getPiBaseUrl() || t('mode.sameOrigin') });
+    cfgBtn.title = label;
+    cfgBtn.setAttribute('aria-label', label);
+  }
+}
+
+async function switchBackendMode(nextMode, force = false) {
+  const target = nextMode === 'pi4' ? 'pi4' : 'aws';
+  if (!force && target === backendMode) return;
+  if (agentRunning) stopAgent();
+  backendMode = target;
+  try { localStorage.setItem('health_dashboard_mode', backendMode); } catch (_) { /* ignore */ }
+  edgeAnalysis = null;
+  voiceOff = false;
+  if (toggleChatBtn) toggleChatBtn.style.display = '';
+  loadState = 'loading';
+  updateModeToggleUI();
+  updateStatusLabels();
+  await loadAllData();
+  renderProfile();
+  updateConnectedSensors();
+  rerenderCurrentView();
+  updateAlertBadge();
+}
+
+function emptyVitals() {
+  return {
+    heart_rate_log: [],
+    blood_oxygen_log: [],
+    workout_sessions: [],
+    activities: { active_minutes: 0, calories_burned_kcal: 0 },
+    metadata: { date: '' },
+    daily_summary: { average_blood_pressure: {}, sleep_summary: {} },
+  };
+}
 
 function emptySession() {
   return {
@@ -723,15 +862,20 @@ function emptySession() {
 }
 
 async function loadAllData() {
+  const seq = ++loadSeq;
+  const piMode = isPiMode();
   try {
-    const [profile, vitals, sessionsResp, measurementsResp, alerts, latest] = await Promise.all([
+    const [profile, vitals, sessionsResp, measurementsResp, alerts, latest, analysisResp] = await Promise.all([
       fetch('data/user_profile.json').then(r => r.json()),
       DEMO ? fetch('data/daily_vitals.json').then(r => r.json()) : api('/vitals/daily').catch(() => null),
-      DEMO ? fetch('data/active_session.json').then(r => r.json()).then(s => [s]) : api('/sessions?limit=10').catch(() => []),
+      DEMO ? fetch('data/active_session.json').then(r => r.json()).then(s => [s]) : api('/sessions?limit=10'),
       DEMO ? Promise.resolve([]) : api('/measurements?limit=60').catch(() => []),
       fetch('data/assistant_alerts.json').then(r => r.json()),
       DEMO ? Promise.resolve(null) : api('/vitals/latest').catch(() => null),
+      piMode ? api(`/api/analysis?lang=${encodeURIComponent(currentLang)}`).catch(() => null) : Promise.resolve(null),
+      piMode ? api('/api/health', 4500) : Promise.resolve(null),
     ]);
+    if (seq !== loadSeq) return;
 
     profileData = profile;
     const rawVitals = vitals || {};
@@ -759,21 +903,40 @@ async function loadAllData() {
     recentMeasurements = Array.isArray(measurementsResp) ? measurementsResp : [];
     alertsData = alerts;
     latestData = latest;
+    edgeAnalysis = analysisResp;
 
     loadState = DEMO ? 'demo' : 'online';
     updateStatusLabels();
 
-    if (AGENT_BASE) {
-      fetch(`${AGENT_BASE}/api/config`, { signal: AbortSignal.timeout(3000) })
-        .then(r => { if (!r.ok) throw new Error(r.status); })
+    const agentBase = getAgentBase();
+    if (agentBase) {
+      fetch(`${agentBase}/api/config`, { signal: AbortSignal.timeout(3000) })
+        .then(r => {
+          if (seq !== loadSeq) return;
+          if (!r.ok) throw new Error(r.status);
+          if (toggleChatBtn) toggleChatBtn.style.display = '';
+          voiceOff = false;
+          updateStatusLabels();
+        })
         .catch(() => {
-          toggleChatBtn.style.display = 'none';
+          if (seq !== loadSeq) return;
+          if (toggleChatBtn) toggleChatBtn.style.display = 'none';
           voiceOff = true;
           updateStatusLabels();
         });
     }
   } catch (e) {
+    if (seq !== loadSeq) return;
     console.error('Error loading data:', e);
+    vitalsData = emptyVitals();
+    sessionsList = [];
+    sessionData = emptySession();
+    selectedSession = sessionData;
+    recentMeasurements = [];
+    latestData = null;
+    edgeAnalysis = null;
+    if (toggleChatBtn) toggleChatBtn.style.display = 'none';
+    voiceOff = true;
     loadState = 'error';
     updateStatusLabels();
   }
@@ -951,7 +1114,7 @@ function renderHRDailyChart() {
     metas = hrLog.map(d => formatDevice(d.source_device));
   } else if (sessionsList.length > 0) {
     document.getElementById('hr-chart-title').textContent = t('hr.trendTitle');
-    document.getElementById('hr-chart-sub').textContent = t('hr.trendSub');
+    document.getElementById('hr-chart-sub').textContent = t(isPiMode() ? 'hr.trendSubPi' : 'hr.trendSub');
     document.getElementById('hr-chart-badge').textContent = t('hr.sessionsBadge', { n: sessionsList.length });
     const chronological = [...sessionsList].reverse();
     labels = chronological.map(s => formatVNTime(s.metadata?.timestamp_start, true));
@@ -1191,7 +1354,37 @@ function renderRecentSessionsTable() {
 function renderInsights() {
   const list = document.getElementById('insight-list');
   const badge = document.getElementById('insights-badge');
+  const actions = document.getElementById('insights-actions');
   if (!list) return;
+
+  if (isPiMode() && actions) {
+    actions.hidden = false;
+    actions.innerHTML = `<button type="button" class="picker-chip" id="btn-ollama-summary" style="height:24px;padding:0 9px;font-size:10.5px">${esc(t('insights.askOllama'))}</button>`;
+    const btn = document.getElementById('btn-ollama-summary');
+    btn?.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = t('insights.loadingLlm');
+      try {
+        edgeAnalysis = await api(`/api/analysis?lang=${encodeURIComponent(currentLang)}&llm=1`);
+        renderInsights();
+      } catch (_) {
+        btn.disabled = false;
+        btn.textContent = t('insights.askOllama');
+      }
+    });
+  } else if (actions) {
+    actions.hidden = true;
+    actions.innerHTML = '';
+  }
+
+  if (isPiMode() && edgeAnalysis?.bullets?.length) {
+    badge.textContent = t('insights.piModel');
+    const items = edgeAnalysis.bullets.map(b => esc(b));
+    if (edgeAnalysis.llm_commentary) items.push(t('insights.llmPrefix') + esc(edgeAnalysis.llm_commentary));
+    else if (edgeAnalysis.llm_error) items.push(t('insights.llmErrPrefix') + esc(edgeAnalysis.llm_error));
+    list.innerHTML = items.map(html => `<li><span class="insight-bullet"></span><span>${html}</span></li>`).join('');
+    return;
+  }
 
   const bullets = sessionData?.summary_insights?.ai_summary_bullets || [];
   if (bullets.length > 0) {
@@ -1850,9 +2043,6 @@ function renderAlerts() {
 }
 
 // ========== Voice Agent Integration ==========
-const AGENT_BASE = (typeof AGENT_URL !== 'undefined' && AGENT_URL) ? AGENT_URL : location.origin;
-const AGENT_WS_URL = AGENT_BASE.replace(/^http/, 'ws') + '/ws';
-
 let agentWs = null;
 let agentAudioCtx = null;
 let agentMicStream = null;
@@ -1992,7 +2182,7 @@ async function startAgent() {
   }
 
   const systemInstruction = buildSystemInstruction(currentLang);
-  agentWs = new WebSocket(`${AGENT_WS_URL}?system_instruction=${encodeURIComponent(systemInstruction)}&lang=${encodeURIComponent(currentLang)}`);
+  agentWs = new WebSocket(`${getAgentWsUrl()}?system_instruction=${encodeURIComponent(systemInstruction)}&lang=${encodeURIComponent(currentLang)}`);
   agentWs.binaryType = 'arraybuffer';
   agentWs.onmessage = onAgentMessage;
   agentWs.onclose = () => { if (agentRunning) stopAgent(); };

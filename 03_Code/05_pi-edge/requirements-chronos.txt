@@ -1,0 +1,4 @@
+# Optional Tier 2 forecasting detector on Raspberry Pi 4 (ENABLE_CHRONOS=1).
+# Adds ~400-600 MB disk/RAM; install only if you want Chronos-Bolt-Tiny on edge.
+torch
+chronos-forecasting

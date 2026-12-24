@@ -45,8 +45,9 @@ This research and development project aims to bridge the gap between physiologic
 ├── 03_Code/                          <-- Source code of the actual implementation
 │   ├── 01_audio-agent/               <-- Core Voice Agent & Edge Client (FastAPI, Vosk/Whisper, Piper, Gemini)
 │   ├── 02_aws-services/              <-- Cloud Infrastructure on AWS (Being rebuilt)
-│   ├── 03_mobile-app/                <-- iOS/Android mobile dashboard (React Native / Expo) (Planned)
-│   └── 04_web-app/                   <-- Web Dashboard for monitoring sleep, eeg & vitals
+│   ├── 03_web-app/                   <-- Web Dashboard for monitoring sleep, eeg & vitals
+│   ├── 04_vitals-analysis/           <-- Vitals anomaly detection & LLM report benchmark
+│   └── 05_pi-edge/                   <-- Standalone Raspberry Pi 4 All-in-One Edge server
 ├── 04_Data/                          <-- Dataset storage & JSON Schemas (user profile, active session, vitals)
 ├── 06_Models/                        <-- Trained AI models and neural net checkpoints
 └── 07_Experiments/                   <-- Performance metrics, logs, and evaluation reports

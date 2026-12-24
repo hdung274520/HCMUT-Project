@@ -33,8 +33,8 @@ from src.vad import TurnDetector
 import tts_survey_providers
 import llm_survey_providers
 
-# Serve the Health Dashboard (04_web-app) as the main UI
-WEB_DIR = Path(__file__).resolve().parent.parent / "04_web-app"
+# Serve the Health Dashboard (03_web-app) as the main UI
+WEB_DIR = Path(__file__).resolve().parent.parent / "03_web-app"
 
 app = FastAPI(title="Health Dashboard + Voice Agent")
 

@@ -22,9 +22,9 @@ services:
       WHISPER_MODEL: Systran/faster-distil-whisper-small.en   # T5 tuần 47: đổi từ medium sang small, STT giảm từ 6.2s xuống 2.5s, tổng lượt còn ~4.3s
       WHISPER_MODEL_VI: small   # Multilingual Whisper model used when client connects with /ws?lang=vi
       WHISPER_BEAM_SIZE: "1"   # greedy: trên EC2 2 vCPU nhanh hơn beam 3 mà không kém chính xác (T6.5)
-      ALLOWED_ORIGINS: https://hdung274520.github.io,http://localhost:5500,https://voice-agent.taila9efcf.ts.net
+      ALLOWED_ORIGINS: https://hdung274520.github.io,http://localhost:5500,https://voice-agent.taila9efcf.ts.net,https://dras.taila9efcf.ts.net
     volumes:
-      - ../04_web-app:/04_web-app:ro   # server.py tìm web ở ../04_web-app
+      - ../03_web-app:/03_web-app:ro   # server.py tìm web ở ../03_web-app
       - hf-cache:/root/.cache/huggingface   # giữ model Whisper, không tải lại
       - ./logs:/app/logs                    # giữ logs/response_times.csv khi tạo lại container
     depends_on:
