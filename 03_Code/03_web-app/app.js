@@ -216,11 +216,13 @@ const I18N = {
     'voice.title': 'Trợ lý giọng nói',
     'voice.live': 'Đang bật mic',
     'voice.offline': 'Sẵn sàng',
-    'voice.welcome': 'Chạm nút micro để hỏi về các chỉ số sức khỏe mới nhất.',
+    'voice.welcome': 'Nhập câu hỏi hoặc chạm micro để hỏi về các chỉ số sức khỏe mới nhất.',
     'voice.hint1': '"Nhịp tim của tôi bao nhiêu?"',
     'voice.hint2': '"SpO2 hiện tại của tôi?"',
     'voice.hint3': '"Sóng Alpha EEG của tôi?"',
-    'status.idle': 'Bấm để bắt đầu',
+    'chat.placeholder': 'Nhập câu hỏi sức khỏe...',
+    'chat.send': 'Gửi',
+    'status.idle': 'Nhập câu hỏi hoặc bấm micro',
     'status.listening': 'Đang lắng nghe... hãy nói',
     'status.thinking': 'Đang xử lý câu hỏi...',
     'status.speaking': 'Trợ lý đang trả lời...',
@@ -231,7 +233,7 @@ const I18N = {
     'status.audioFail': 'Không phát được âm thanh: ',
     'transcript.hint': 'Đang nghe... hãy nói gì đó',
     'transcript.you': 'Bạn:',
-    'chat.cleared': 'Đã xóa hội thoại. Chạm nút micro để nói lại.',
+    'chat.cleared': 'Đã xóa hội thoại. Nhập câu hỏi hoặc chạm micro để hỏi lại.',
     'chat.errorPrefix': 'Lỗi: ',
   },
   en: {
@@ -445,11 +447,13 @@ const I18N = {
     'voice.title': 'Voice Agent',
     'voice.live': 'Mic active',
     'voice.offline': 'Ready',
-    'voice.welcome': 'Tap the microphone orb to ask about your latest readings.',
+    'voice.welcome': 'Type a question or tap the mic to ask about your latest readings.',
     'voice.hint1': '"What is my heart rate?"',
     'voice.hint2': '"What is my SpO2?"',
     'voice.hint3': '"How is my EEG Alpha wave?"',
-    'status.idle': 'Tap to start',
+    'chat.placeholder': 'Type a health question...',
+    'chat.send': 'Send',
+    'status.idle': 'Type a question or tap mic',
     'status.listening': 'Listening... go ahead',
     'status.thinking': 'Processing your question...',
     'status.speaking': 'Assistant is replying...',
@@ -460,7 +464,7 @@ const I18N = {
     'status.audioFail': "Couldn't play audio: ",
     'transcript.hint': 'Listening... say something',
     'transcript.you': 'You:',
-    'chat.cleared': 'Conversation cleared. Tap the orb to talk again.',
+    'chat.cleared': 'Conversation cleared. Type a question or tap the mic again.',
     'chat.errorPrefix': 'Error: ',
   },
 };
@@ -490,6 +494,9 @@ const toggleChatBtn = document.getElementById('toggle-chat');
 const closeChatBtn = document.getElementById('chat-close');
 const chatArea = document.getElementById('chat');
 const orb = document.getElementById('orb');
+const chatForm = document.getElementById('chat-form');
+const chatInput = document.getElementById('chat-input');
+const chatSendBtn = document.getElementById('chat-send');
 const statusText = document.getElementById('statusText');
 const headerDate = document.getElementById('header-date');
 const panelHeading = document.getElementById('panel-heading');
@@ -694,7 +701,15 @@ function applyLanguage(lang, rerender = true) {
   updateStatusLabels();
   updatePiPowerControls();
   renderChatWelcome();
-  if (!agentRunning) statusText.textContent = t('status.idle');
+  if (chatInput) {
+    chatInput.placeholder = t('chat.placeholder');
+    chatInput.setAttribute('aria-label', t('chat.placeholder'));
+  }
+  if (chatSendBtn) {
+    chatSendBtn.title = t('chat.send');
+    chatSendBtn.setAttribute('aria-label', t('chat.send'));
+  }
+  if (!agentRunning && !agentBusy) statusText.textContent = t('status.idle');
   setConnectionBadge(agentRunning);
 
   if (rerender && profileData) {
@@ -2434,10 +2449,12 @@ function renderAlerts() {
 
 // ========== Voice Agent Integration ==========
 let agentWs = null;
+let agentWsConnecting = null;
 let agentAudioCtx = null;
 let agentMicStream = null;
 let agentWorkletNode = null;
 let agentRunning = false;
+let agentBusy = false;
 let nextStartTime = 0;
 let activeSources = [];
 let shouldTransitionToListening = false;
@@ -2445,17 +2462,27 @@ let holdStatusUntil = 0;
 let lastBubble = null;
 let lastWho = null;
 
+function setChatBusy(busy) {
+  agentBusy = Boolean(busy);
+  if (chatSendBtn) chatSendBtn.disabled = agentBusy;
+}
+
 function setupChat() {
   toggleChatBtn?.addEventListener('click', () => {
     const open = chatPanel.classList.toggle('open');
     toggleChatBtn.classList.toggle('active', open);
+    if (open && window.innerWidth > 600) chatInput?.focus();
   });
   closeChatBtn?.addEventListener('click', () => {
     chatPanel.classList.remove('open');
     toggleChatBtn.classList.remove('active');
   });
   document.getElementById('chat-reset')?.addEventListener('click', clearAgentHistory);
-  orb?.addEventListener('click', () => (agentRunning ? stopAgent() : startAgent()));
+  orb?.addEventListener('click', () => (agentRunning ? stopMicOnly() : startAgent()));
+  chatForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    sendTextMessage();
+  });
 }
 
 // Build factual system instruction (Prompt B) in the active language so small LLMs never fabricate missing values.
@@ -2557,6 +2584,69 @@ class DS extends AudioWorkletProcessor {
 }
 registerProcessor('ds', DS);`;
 
+function ensureAgentWs() {
+  if (agentWs && agentWs.readyState === WebSocket.OPEN) return Promise.resolve(agentWs);
+  if (agentWsConnecting) return agentWsConnecting;
+
+  const systemInstruction = buildSystemInstruction(currentLang);
+  const ws = new WebSocket(`${getAgentWsUrl()}?system_instruction=${encodeURIComponent(systemInstruction)}&lang=${encodeURIComponent(currentLang)}`);
+  ws.binaryType = 'arraybuffer';
+  agentWs = ws;
+  ws.onmessage = onAgentMessage;
+  ws.onerror = (e) => {
+    console.error('WebSocket error:', e);
+    statusText.textContent = t('status.connError');
+    setConnectionBadge(false);
+  };
+
+  const p = new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      if (agentWs === ws) agentWs = null;
+      try { ws.close(); } catch (_) { /* ignore */ }
+      reject(new Error('timeout'));
+    }, 5000);
+    ws.onopen = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(ws);
+    };
+    ws.onclose = () => {
+      clearTimeout(timer);
+      if (!settled) {
+        settled = true;
+        reject(new Error('closed'));
+      }
+      if (agentWs === ws) agentWs = null;
+      setChatBusy(false);
+      if (agentRunning) stopMicOnly();
+    };
+  }).finally(() => {
+    if (agentWsConnecting === p) agentWsConnecting = null;
+  });
+  agentWsConnecting = p;
+  return p;
+}
+
+async function sendTextMessage() {
+  const text = (chatInput?.value || '').trim();
+  if (!text || agentBusy) return;
+  setChatBusy(true);
+  setOrbState('thinking');
+  try {
+    const ws = await ensureAgentWs();
+    ws.send(JSON.stringify({ type: 'text', text }));
+    if (chatInput) chatInput.value = '';
+  } catch (_) {
+    setChatBusy(false);
+    setOrbState(agentRunning ? 'listening' : 'idle');
+    statusText.textContent = t('status.connectFail');
+  }
+}
+
 async function startAgent() {
   stopAgentPlayback();
   try {
@@ -2568,25 +2658,12 @@ async function startAgent() {
     return;
   }
 
-  const systemInstruction = buildSystemInstruction(currentLang);
-  agentWs = new WebSocket(`${getAgentWsUrl()}?system_instruction=${encodeURIComponent(systemInstruction)}&lang=${encodeURIComponent(currentLang)}`);
-  agentWs.binaryType = 'arraybuffer';
-  agentWs.onmessage = onAgentMessage;
-  agentWs.onclose = () => { if (agentRunning) stopAgent(); };
-  agentWs.onerror = (e) => {
-    console.error('WebSocket error:', e);
-    statusText.textContent = t('status.connError');
-    setConnectionBadge(false);
-  };
-
   try {
-    await new Promise((resolve, reject) => {
-      agentWs.onopen = resolve;
-      setTimeout(() => reject(new Error('timeout')), 5000);
-    });
+    await ensureAgentWs();
   } catch (_) {
     statusText.textContent = t('status.connectFail');
     if (agentMicStream) agentMicStream.getTracks().forEach(tr => tr.stop());
+    agentMicStream = null;
     return;
   }
 
@@ -2611,16 +2688,25 @@ async function startAgent() {
   setOrbState('listening');
 }
 
-function stopAgent() {
+function stopMicOnly() {
   agentRunning = false;
-  setOrbState('idle');
   setConnectionBadge(false);
   if (agentWorkletNode) agentWorkletNode.disconnect();
   if (agentAudioCtx) agentAudioCtx.close();
   if (agentMicStream) agentMicStream.getTracks().forEach(tr => tr.stop());
-  if (agentWs && agentWs.readyState === 1) agentWs.close();
   stopAgentPlayback();
-  agentWs = agentAudioCtx = agentMicStream = agentWorkletNode = null;
+  agentAudioCtx = agentMicStream = agentWorkletNode = null;
+  if (!agentBusy) setOrbState('idle');
+}
+
+function stopAgent() {
+  stopMicOnly();
+  const ws = agentWs;
+  agentWs = null;
+  agentWsConnecting = null;
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) ws.close();
+  setChatBusy(false);
+  setOrbState('idle');
   lastWho = null;
   lastBubble = null;
 }
@@ -2730,8 +2816,21 @@ function onAgentMessage(ev) {
   const m = JSON.parse(ev.data);
   const transBox = document.getElementById('live-transcript');
   if (m.type === 'state') {
-    if (m.value === 'listening' && activeSources.length > 0) shouldTransitionToListening = true;
-    else setOrbState(m.value);
+    if (m.value === 'listening') {
+      setChatBusy(false);
+      if (!agentRunning) setOrbState('idle');
+      else if (activeSources.length > 0) shouldTransitionToListening = true;
+      else setOrbState('listening');
+    } else if (m.value === 'thinking') {
+      setChatBusy(true);
+      setOrbState('thinking');
+    } else if (m.value === 'speaking') {
+      setOrbState('speaking');
+    } else if (m.value === 'loading') {
+      if (!agentBusy) setOrbState('idle');
+    } else {
+      setOrbState(m.value);
+    }
   } else if (m.type === 'user') {
     addAgentBubble(m.text, 'user');
     lastWho = lastBubble = null;
@@ -2766,8 +2865,9 @@ function onAgentMessage(ev) {
     holdStatusUntil = Date.now() + 2500;
     statusText.textContent = t('status.noSpeech');
   } else if (m.type === 'error') {
+    setChatBusy(false);
     addAgentBubble(`${t('chat.errorPrefix')}${m.text}`, 'bot');
-    setOrbState('idle');
+    setOrbState(agentRunning ? 'listening' : 'idle');
   }
 }
 

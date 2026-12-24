@@ -470,6 +470,29 @@ def validate_limit(raw: str | None, default: int = 20, maximum: int = 500) -> in
     return min(val, maximum)
 
 
+def parse_ws_text_frame(raw: str) -> tuple[str, str]:
+    """Parse a WebSocket text frame into ('reset'|'text'|'ignore', payload)."""
+    s = (raw or "").strip()
+    if not s:
+        return ("ignore", "")
+    if s == "reset":
+        return ("reset", "")
+    if s.startswith("{"):
+        try:
+            obj = json.loads(s)
+        except ValueError:
+            obj = None
+        if isinstance(obj, dict):
+            kind = obj.get("type")
+            if kind == "reset":
+                return ("reset", "")
+            if kind == "text":
+                msg = str(obj.get("text") or "").strip()[:1000]
+                return ("text", msg) if msg else ("ignore", "")
+            return ("ignore", "")
+    return ("text", s[:1000])
+
+
 def origin_allowed(origin: str | None, host: str | None, extra_origins: list[str] | None = None) -> bool:
     """Allow same-origin requests, Tailscale Serve / LAN origins, and explicitly listed origins."""
     if not origin:
@@ -959,8 +982,9 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
         task: asyncio.Task | None = None
         try:
             await ws.send_json({"type": "state", "value": "loading"})
-            stt = await asyncio.to_thread(voice_mods["get_stt"], sel_lang, stt_model)
-            tts = await asyncio.to_thread(voice_mods["get_tts"], sel_lang)
+            # Lazy-load STT/TTS on first voice turn so text-only chat connects immediately.
+            stt = None
+            tts = None
             llm = voice_mods["get_llm"](system_instruction, sel_lang)
             vad = voice_mods["TurnDetector"](
                 aggressiveness=2,
@@ -968,54 +992,85 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
                 end_silence_ms=650,
                 min_rms=0.012,
             )
-            model_name = getattr(stt, "model_name", stt_model or voice_mods["resolve_whisper_model"](sel_lang))
+            model_name = stt_model or voice_mods["resolve_whisper_model"](sel_lang)
 
             await ws.send_json({"type": "ready", "stt_model": model_name})
             await ws.send_json({"type": "state", "value": "listening"})
 
-            async def handle(audio) -> None:
+            async def reply_turn(
+                user_text: str, *, speak: bool, utt_s: float = 0.0, stt_s: float = 0.0
+            ) -> None:
+                nonlocal tts
+                await ws.send_json({"type": "user", "text": user_text})
+                t1 = time.perf_counter()
+                try:
+                    bot_text = (await asyncio.to_thread(llm.reply, user_text)).strip()
+                except Exception:
+                    bot_text = (
+                        "Xin lỗi, Ollama đang bận hoặc chưa khởi động."
+                        if sel_lang == "vi"
+                        else "Sorry, Ollama is busy or not running."
+                    )
+                llm_s = time.perf_counter() - t1
+                await ws.send_json({"type": "bot", "text": bot_text})
+                tts_s = 0.0
+                if speak and bot_text.strip(" .!?,"):
+                    await ws.send_json({"type": "state", "value": "speaking"})
+                    t2 = time.perf_counter()
+                    if tts is None:
+                        tts = await asyncio.to_thread(voice_mods["get_tts"], sel_lang)
+                    audio_msg = await asyncio.to_thread(_synth, bot_text, tts)
+                    tts_s = time.perf_counter() - t2
+                    await ws.send_json({"type": "audio", **audio_msg})
+                tag = (
+                    f"[pi_voice] utt={utt_s:.2f}s stt={stt_s:.2f}s"
+                    if speak
+                    else "[pi_text]"
+                )
+                print(
+                    f"{tag} ({user_text!r}) llm={llm_s:.2f}s tts={tts_s:.2f}s",
+                    flush=True,
+                )
+                await ws.send_json({
+                    "type": "timing",
+                    "stt_s": round(stt_s, 3),
+                    "llm_s": round(llm_s, 3),
+                    "tts_s": round(tts_s, 3),
+                })
+
+            async def handle_audio(audio) -> None:
+                nonlocal stt
                 utt_s = len(audio) / 16000.0
                 try:
                     await ws.send_json({"type": "state", "value": "thinking"})
                     t0 = time.perf_counter()
+                    if stt is None:
+                        stt = await asyncio.to_thread(voice_mods["get_stt"], sel_lang, stt_model)
                     user_text = (await asyncio.to_thread(stt.transcribe, audio)).strip()
                     stt_s = time.perf_counter() - t0
                     if not user_text:
                         print(f"[pi_voice] utt={utt_s:.2f}s stt={stt_s:.2f}s -> empty", flush=True)
                         await ws.send_json({"type": "no_speech"})
                         return
-                    await ws.send_json({"type": "user", "text": user_text})
-                    t1 = time.perf_counter()
-                    try:
-                        bot_text = (await asyncio.to_thread(llm.reply, user_text)).strip()
-                    except Exception:
-                        bot_text = (
-                            "Xin lỗi, Ollama đang bận hoặc chưa khởi động."
-                            if sel_lang == "vi"
-                            else "Sorry, Ollama is busy or not running."
-                        )
-                    llm_s = time.perf_counter() - t1
-                    await ws.send_json({"type": "bot", "text": bot_text})
-                    await ws.send_json({"type": "state", "value": "speaking"})
-                    tts_s = 0.0
-                    if bot_text.strip(" .!?,"):
-                        t2 = time.perf_counter()
-                        audio_msg = await asyncio.to_thread(_synth, bot_text, tts)
-                        tts_s = time.perf_counter() - t2
-                        await ws.send_json({"type": "audio", **audio_msg})
-                    print(
-                        f"[pi_voice] utt={utt_s:.2f}s stt={stt_s:.2f}s ({user_text!r}) "
-                        f"llm={llm_s:.2f}s tts={tts_s:.2f}s",
-                        flush=True,
-                    )
-                    await ws.send_json({
-                        "type": "timing",
-                        "stt_s": round(stt_s, 3),
-                        "llm_s": round(llm_s, 3),
-                        "tts_s": round(tts_s, 3),
-                    })
+                    await reply_turn(user_text, speak=True, utt_s=utt_s, stt_s=stt_s)
                 except Exception as exc:
                     print(f"[pi_voice] error: {exc}", flush=True)
+                    try:
+                        await ws.send_json({"type": "error", "text": str(exc)})
+                    except Exception:
+                        pass
+                finally:
+                    try:
+                        await ws.send_json({"type": "state", "value": "listening"})
+                    except Exception:
+                        pass
+
+            async def handle_text(user_text: str) -> None:
+                try:
+                    await ws.send_json({"type": "state", "value": "thinking"})
+                    await reply_turn(user_text, speak=False)
+                except Exception as exc:
+                    print(f"[pi_text] error: {exc}", flush=True)
                     try:
                         await ws.send_json({"type": "error", "text": str(exc)})
                     except Exception:
@@ -1035,10 +1090,16 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
                         if isinstance(ev, tuple) and ev[0] == "utterance":
                             if task and not task.done():
                                 continue
-                            task = asyncio.create_task(handle(ev[1]))
-                elif event.get("text") == "reset":
-                    llm = voice_mods["get_llm"](system_instruction, sel_lang)
-                    await ws.send_json({"type": "state", "value": "listening"})
+                            task = asyncio.create_task(handle_audio(ev[1]))
+                elif (raw_text := event.get("text")) is not None:
+                    kind, payload = parse_ws_text_frame(raw_text)
+                    if kind == "reset":
+                        llm = voice_mods["get_llm"](system_instruction, sel_lang)
+                        await ws.send_json({"type": "state", "value": "listening"})
+                    elif kind == "text" and payload:
+                        if task and not task.done():
+                            continue
+                        task = asyncio.create_task(handle_text(payload))
         except WebSocketDisconnect:
             pass
         except Exception as exc:

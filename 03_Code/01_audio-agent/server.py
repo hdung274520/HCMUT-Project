@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import csv
+import json
 import os
 import tempfile
 import time
@@ -48,6 +49,29 @@ app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_methods=
 
 def origin_ok(origin: str | None) -> bool:
     return origin in ALLOWED_ORIGINS
+
+
+def parse_ws_text_frame(raw: str) -> tuple[str, str]:
+    """Parse a WebSocket text frame into ('reset'|'text'|'ignore', payload)."""
+    s = (raw or "").strip()
+    if not s:
+        return ("ignore", "")
+    if s == "reset":
+        return ("reset", "")
+    if s.startswith("{"):
+        try:
+            obj = json.loads(s)
+        except ValueError:
+            obj = None
+        if isinstance(obj, dict):
+            kind = obj.get("type")
+            if kind == "reset":
+                return ("reset", "")
+            if kind == "text":
+                msg = str(obj.get("text") or "").strip()[:1000]
+                return ("text", msg) if msg else ("ignore", "")
+            return ("ignore", "")
+    return ("text", s[:1000])
 
 SUPPORTED_LANGS = {"en", "vi"}
 
@@ -425,10 +449,10 @@ class Session:
                                     )
                                 )
                             elif (text_data := event.get("text")) is not None:
-                                if text_data == "reset":
-                                    pass
-                                else:
-                                    await session.send_realtime_input(text=text_data)
+                                kind, payload = parse_ws_text_frame(text_data)
+                                if kind == "text" and payload:
+                                    await self.send(type="user", text=payload)
+                                    await session.send_realtime_input(text=payload)
                     except WebSocketDisconnect:
                         print("Client disconnected (WebSocketDisconnect).", flush=True)
                     except Exception as e:
@@ -507,9 +531,51 @@ class Session:
                 self.task = asyncio.create_task(self._handle(audio))
 
     async def _on_control(self, text: str) -> None:
-        if text == "reset":
+        kind, payload = parse_ws_text_frame(text)
+        if kind == "reset":
             self.llm = get_llm(self.system_instruction, self.language)
             await self.send(type="state", value="listening")
+        elif kind == "text" and payload:
+            if self.task and not self.task.done():
+                return
+            self.task = asyncio.create_task(self._handle_text(payload))
+
+    async def _reply(self, user_text: str, *, speak: bool, stt_s: float = 0.0) -> None:
+        await self.send(type="user", text=user_text)
+
+        t0 = time.perf_counter()
+        try:
+            bot_text = (await asyncio.to_thread(self.llm.reply, user_text)).strip()
+        except Exception as exc:
+            import traceback
+            traceback.print_exc()
+            bot_text = _friendly_error(exc, self.language)
+        llm_s = time.perf_counter() - t0
+        await self.send(type="bot", text=bot_text)
+
+        tts_s = None
+        if speak and bot_text.strip(" .!?,"):
+            await self.send(type="state", value="speaking")
+            try:
+                t0 = time.perf_counter()
+                audio_msg = await asyncio.to_thread(_synth, bot_text, self.tts)
+                tts_s = time.perf_counter() - t0
+                print(
+                    f"   🔊 TTS ({tts_s:.2f}s): mime={audio_msg['mime']} "
+                    f"b64_len={len(audio_msg['data'])} head={audio_msg['data'][:16]!r}",
+                    flush=True,
+                )
+                await self.send(type="audio", **audio_msg)
+            except Exception:
+                import traceback
+                traceback.print_exc()
+        _log_turn(user_text, bot_text, stt_s, llm_s, tts_s, stt_model=self.stt_model_name)
+        await self.send(
+            type="timing",
+            stt_s=round(stt_s, 3), llm_s=round(llm_s, 3),
+            tts_s=round(tts_s, 3) if tts_s is not None else None,
+            total_s=round(stt_s + llm_s + (tts_s or 0.0), 3),
+        )
 
     async def _handle(self, audio) -> None:
         try:
@@ -524,43 +590,25 @@ class Session:
             if not user_text:
                 await self.send(type="state", value="listening")
                 return
-            await self.send(type="user", text=user_text)
-
-            t0 = time.perf_counter()
-            try:
-                bot_text = (await asyncio.to_thread(self.llm.reply, user_text)).strip()
-            except Exception as exc:
-                import traceback
-                traceback.print_exc()
-                bot_text = _friendly_error(exc, self.language)
-            llm_s = time.perf_counter() - t0
-            await self.send(type="bot", text=bot_text)
-
-            await self.send(type="state", value="speaking")
-            tts_s = None
-            if bot_text.strip(" .!?,"):
-                try:
-                    t0 = time.perf_counter()
-                    audio_msg = await asyncio.to_thread(_synth, bot_text, self.tts)
-                    tts_s = time.perf_counter() - t0
-                    print(
-                        f"   🔊 TTS ({tts_s:.2f}s): mime={audio_msg['mime']} "
-                        f"b64_len={len(audio_msg['data'])} head={audio_msg['data'][:16]!r}",
-                        flush=True,
-                    )
-                    await self.send(type="audio", **audio_msg)
-                except Exception:
-                    import traceback
-                    traceback.print_exc()
-            _log_turn(user_text, bot_text, stt_s, llm_s, tts_s, stt_model=self.stt_model_name)
-            await self.send(
-                type="timing",
-                stt_s=round(stt_s, 3), llm_s=round(llm_s, 3),
-                tts_s=round(tts_s, 3) if tts_s is not None else None,
-                total_s=round(stt_s + llm_s + (tts_s or 0.0), 3),
-            )
+            await self._reply(user_text, speak=True, stt_s=stt_s)
         except asyncio.CancelledError:
             pass  # barge-in cancelled this reply
+        except Exception:
+            import traceback
+            traceback.print_exc()
+        finally:
+            try:
+                await self.send(type="state", value="listening")
+            except Exception:
+                pass
+
+    async def _handle_text(self, user_text: str) -> None:
+        try:
+            print(f"⌨️  text: {user_text!r}", flush=True)
+            await self.send(type="state", value="thinking")
+            await self._reply(user_text, speak=False)
+        except asyncio.CancelledError:
+            pass
         except Exception:
             import traceback
             traceback.print_exc()

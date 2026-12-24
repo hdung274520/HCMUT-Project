@@ -301,6 +301,21 @@ class PiEdgeTests(unittest.TestCase):
         self.assertFalse(st["voice_enabled"])
         self.assertFalse(st["voice_ready"])
 
+    def test_parse_ws_text_frame(self) -> None:
+        self.assertEqual(ps.parse_ws_text_frame("reset"), ("reset", ""))
+        self.assertEqual(ps.parse_ws_text_frame('{"type":"reset"}'), ("reset", ""))
+        self.assertEqual(
+            ps.parse_ws_text_frame('{"type":"text","text":"  Nhịp tim?  "}'),
+            ("text", "Nhịp tim?"),
+        )
+        self.assertEqual(ps.parse_ws_text_frame("SpO2 hiện tại?"), ("text", "SpO2 hiện tại?"))
+        self.assertEqual(ps.parse_ws_text_frame("   "), ("ignore", ""))
+        self.assertEqual(ps.parse_ws_text_frame('{"type":"text","text":"   "}'), ("ignore", ""))
+        self.assertEqual(ps.parse_ws_text_frame('{"type":"ping"}'), ("ignore", ""))
+        kind, payload = ps.parse_ws_text_frame('{"type":"text","text":"' + "a" * 1200 + '"}')
+        self.assertEqual(kind, "text")
+        self.assertEqual(len(payload), 1000)
+
 
 if __name__ == "__main__":
     unittest.main()

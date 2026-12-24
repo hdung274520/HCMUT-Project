@@ -14,7 +14,7 @@
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
   <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
@@ -663,14 +663,23 @@
 
           <footer class="chat-footer">
             <div class="live-transcript" id="live-transcript" style="display: none;"></div>
-            <button class="mic-orb" type="button" id="orb" title="Bấm để nói" aria-label="Bắt đầu hoặc dừng hội thoại giọng nói">
-              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                <line x1="12" y1="19" x2="12" y2="22"/>
-              </svg>
-            </button>
-            <div class="footer-status-text" id="statusText">Bấm để bắt đầu</div>
+            <form class="chat-input-form" id="chat-form">
+              <input type="text" class="chat-input" id="chat-input" maxlength="500" autocomplete="off" placeholder="Nhập câu hỏi sức khỏe..." aria-label="Nhập câu hỏi sức khỏe">
+              <button type="submit" class="chat-send-btn" id="chat-send" title="Gửi" aria-label="Gửi">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="22" y1="2" x2="11" y2="13"/>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                </svg>
+              </button>
+              <button class="mic-orb" type="button" id="orb" title="Bấm để nói" aria-label="Bắt đầu hoặc dừng hội thoại giọng nói">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+              </button>
+            </form>
+            <div class="footer-status-text" id="statusText">Nhập câu hỏi hoặc bấm micro</div>
           </footer>
         </aside>
       </div>
@@ -678,6 +687,6 @@
   </div>
 
   <script src="config.js"></script>
-  <script src="app.js?v=28"></script>
+  <script src="app.js?v=29"></script>
 </body>
 </html>

@@ -2030,14 +2030,74 @@ code {
 }
 
 .chat-footer {
-  padding: 18px;
+  padding: 12px 14px;
   border-top: 1px solid var(--border);
   background: var(--bg-surface);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.chat-input-form {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.chat-input::placeholder {
+  color: var(--text-muted);
+}
+
+.chat-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.chat-send-btn {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s, opacity 0.15s;
+}
+
+[data-theme="dark"] .chat-send-btn {
+  color: #0b1120;
+}
+
+.chat-send-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.chat-send-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .live-transcript {
@@ -2057,17 +2117,18 @@ code {
 }
 
 .mic-orb {
-  width: 68px;
-  height: 68px;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
   border-radius: 50%;
-  border: 2px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   background: var(--bg-subtle);
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
   transition: transform 0.2s, border-color 0.2s, background-color 0.2s, color 0.2s;
 }
 
@@ -2100,17 +2161,17 @@ code {
 
 @keyframes pulse-ok {
   0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
-  50% { box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); }
+  50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
 }
 
 @keyframes pulse-warn {
   0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
-  50% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+  50% { box-shadow: 0 0 0 9px rgba(245, 158, 11, 0); }
 }
 
 @keyframes pulse-accent {
   0%, 100% { box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.38); }
-  50% { box-shadow: 0 0 0 14px rgba(2, 132, 199, 0); }
+  50% { box-shadow: 0 0 0 10px rgba(2, 132, 199, 0); }
 }
 
 .footer-status-text {
