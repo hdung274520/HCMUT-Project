@@ -1,0 +1,1412 @@
+% !TEX program = xelatex
+% Biên dịch bằng XeLaTeX (Overleaf: Menu -> Compiler -> XeLaTeX), chạy 2 lần để cập nhật mục lục và tham chiếu.
+\documentclass[12pt,a4paper]{report}
+\usepackage{baocao}
+
+% ---------- Gói bổ sung phục vụ bảng, công thức và sơ đồ ----------
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{verbatim}
+\usepackage{xcolor}
+\usepackage{etoolbox}
+\usetikzlibrary{positioning,arrows.meta,fit,calc,shapes.geometric}
+
+% ---------- Kiểu cột bảng & lệnh viết tắt ----------
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\spo}{\texorpdfstring{SpO\textsubscript{2}}{SpO2}}
+\newcommand{\code}[1]{\texttt{#1}}
+\urlstyle{tt}
+\makeatletter
+\g@addto@macro\UrlBreaks{\do\/\do\_\do\-\do\.\do\=\do\?\do\,\do\:}
+\makeatother
+\newcommand{\fpath}[1]{\nolinkurl{#1}}
+
+% Thu gọn cỡ chữ và giãn dòng riêng bên trong bảng để không tràn cột/dính chữ (giữ nguyên caption chuẩn baocao.sty)
+\AtBeginEnvironment{tabularx}{\small\setstretch{1.18}\setlength{\tabcolsep}{4.5pt}}
+\AtBeginEnvironment{tabular}{\small\setstretch{1.18}\setlength{\tabcolsep}{5pt}}
+
+% Chèn hình thực tế nếu tồn tại; nếu biên dịch độc lập trên Overleaf chưa chép ảnh thì hiện khung nhắc
+\newcommand{\chenhinh}[3][0.95\textwidth]{%
+  \IfFileExists{#2}{%
+    \includegraphics[width=#1]{#2}%
+  }{%
+    \fbox{\parbox[c][3.8cm][c]{0.88\textwidth}{\centering\itshape\color{gray}%
+      [Đặt file hình \code{\detokenize{#2}} để hiển thị]\\[4pt]#3}}%
+  }%
+}
+
+% ---------- Kiểu khối TikZ dùng chung cho sơ đồ ----------
+\tikzset{
+  bcbox/.style={draw, rounded corners=2pt, align=center, minimum height=8mm,
+    inner sep=3.5pt, font=\scriptsize, fill=white},
+  bcdev/.style={bcbox, minimum width=22mm, fill=gray!8},
+  bcmain/.style={bcbox, fill=blue!6, draw=blue!50!black},
+  bcopt/.style={bcbox, dashed, fill=gray!4},
+  bcarr/.style={-{Stealth[length=2mm,width=1.5mm]}, semithick},
+  bcbi/.style={{Stealth[length=1.9mm]}-{Stealth[length=1.9mm]}, semithick},
+  bcgrp/.style={draw, dashed, rounded corners=3pt, inner sep=6pt, color=black!65}
+}
+
+% ---------- Thông tin trang bìa (sử dụng macro của baocao.sty) ----------
+\khoa{Khoa Điện -- Điện tử}
+\bomon{} % Điền tên bộ môn nếu cần, để trống sẽ tự ẩn
+\tenbaocao{Báo cáo đồ án 2}
+\monhoc{}
+\detai{Xây dựng hệ thống giám sát tín hiệu sinh lý từ thiết bị đeo tích hợp trợ lý giọng nói trên Raspberry Pi 4 và AWS}
+\gvhd{Nguyễn Lý Thiên Trường}
+\nhomlop{Trịnh Hoàng Dũng}
+\tacgia{Trịnh Hoàng Dũng}
+\thoigian{} % baocao.sty đã cố định "12/2026"; cập nhật tại baocao.sty nếu cần đổi tháng/năm
+\mssv{2310575}
+
+% =====================================================================
+\usetikzlibrary{calc}
+\begin{document}
+
+% ---------- BÌA 1 + BÌA 2 TRỐNG ----------
+\taobiatruoc
+
+% ---------- PHẦN PHỤ TRƯỚC ----------
+\phantruoc
+
+\chapter*{Lời nói đầu}
+Các thiết bị đeo thương mại ngày nay cho phép theo dõi nhịp tim, độ bão hòa oxy trong máu và sóng não ngay tại nhà. Tuy nhiên, dữ liệu thường nằm rời rạc trong ứng dụng riêng của từng hãng và chưa thuận tiện để người dùng tra cứu trong lúc đang đo.
+
+Xuất phát từ thực tế đó, đồ án \textit{``Xây dựng hệ thống giám sát tín hiệu sinh lý từ thiết bị đeo tích hợp trợ lý giọng nói trên Raspberry Pi 4 và AWS''} tập trung thu nhận đồng thời dữ liệu từ ba thiết bị đeo, xử lý tại Raspberry Pi 4, đồng bộ lên AWS và cho phép người dùng hỏi đáp về số liệu của mình bằng giọng nói hoặc văn bản.
+
+Báo cáo gồm bốn chương: tổng quan đề tài; cơ sở lý thuyết; thiết kế và triển khai hệ thống; tổng kết và ứng dụng. Hệ thống phục vụ mục đích học tập, nghiên cứu và tự theo dõi, không thay thế chẩn đoán y khoa.
+
+\cleardoublepage
+\chapter*{Lời cảm ơn}
+Lời đầu tiên, em xin gửi lời cảm ơn chân thành đến thầy \textbf{Nguyễn Lý Thiên Trường} đã tận tình hướng dẫn, góp ý về kiến trúc hệ thống, quy trình kiểm chứng thực nghiệm và phương pháp tiếp cận bài toán phát hiện bất thường, đánh giá chất lượng phiên đo trong suốt quá trình thực hiện Đồ án 2.
+
+Em cũng xin cảm ơn quý thầy cô Trường Đại học Bách khoa -- ĐHQG TP.HCM đã trang bị những kiến thức nền tảng vững chắc về xử lý tín hiệu số, hệ thống nhúng, mạng truyền thông và kỹ thuật phần mềm để hoàn thành đề tài này.
+
+Mặc dù đã nỗ lực hoàn thiện và kiểm thử thực tế trên phần cứng thật, đồ án khó tránh khỏi những hạn chế nhất định do điều kiện thiết bị và thời gian có hạn. Rất mong nhận được những ý kiến đóng góp quý báu từ quý thầy cô để hệ thống được cải thiện tốt hơn trong các giai đoạn tiếp theo.
+
+\cleardoublepage
+\chapter*{Tóm tắt}
+{\setstretch{1.32}\setlength\parskip{6pt}
+Đồ án thiết kế, triển khai và đánh giá hệ thống giám sát tín hiệu sinh lý đa kênh không xâm lấn (EEG, ECG/PPG và \spo) từ ba thiết bị đeo thương mại \textbf{Muse 2}, \textbf{Magene H303} và \textbf{Yuwell YX110}, tích hợp Web Dashboard và trợ lý giọng nói/văn bản song ngữ Việt -- Anh.
+
+Hệ thống được xây dựng theo kiến trúc \textbf{hai pipeline dùng chung} lớp thu nhận BLE, JSON Schema và Web Dashboard:
+\begin{itemize}
+  \item \textbf{Pipeline chính -- All-in-One trên Raspberry Pi 4 (4~GB RAM, ARM64):} vận hành độc lập tại biên không phụ thuộc đám mây, tích hợp máy chủ FastAPI (\code{pi\_server.py}), điều khiển BLE trực tiếp từ web, SQLite cục bộ, phân tích bất thường và tính điểm phiên (\code{health\_analyzer.py}) cùng trợ lý cục bộ (\code{faster-whisper tiny} + \code{qwen2.5:0.5b} + \code{Piper}) trong khoảng 1,5--1,8~GB RAM.
+  \item \textbf{Pipeline mở rộng -- Cloud AWS và EC2:} Pi 4 làm cổng biên đồng bộ ngoại tuyến an toàn (SQLite idempotent, nén \code{gzip} lên S3), hạ tầng serverless AWS SAM (API Gateway, Lambda, DynamoDB, S3, tổng hợp 00:05 UTC+7), Web trên GitHub Pages và trợ lý giọng nói trên EC2 (\code{m7i-flex.large}, Docker + Tailscale Funnel).
+\end{itemize}
+
+Thực nghiệm cho thấy chip combo Wi-Fi/BLE của Pi 4 thu đồng thời ba cảm biến trong 10 phút không rớt kết nối (khoảng trống lớn nhất của Muse 2 là 0,2~s); Alpha nhắm/mở mắt đạt 3,17$\times$ (TP9) và 2,47$\times$ (TP10); thử nghiệm sơ bộ nghỉ/tính nhẩm trên một người cho thấy $\theta/\alpha$ sau tai tăng ở cả 3 lượt (3,03 lên 5,58); H303 lệch YX110 dưới 0,3~BPM; nén S3 giảm 7 file thô còn 16,2\% (13,20~MB xuống 2,13~MB). Tổ hợp \textit{Clinical-Thresholds + Chronos-Bolt-Tiny} đạt 0 báo nhầm trên 543 điểm khỏe mạnh, F1 = 0,905 và bắt 6/6 sự kiện. Trên EC2, đổi sang \code{distil-whisper-small.en} giảm độ trễ trung vị còn 4,34~s/lượt (9/10 đúng); \code{qwen2.5:1.5b} kết hợp prompt liệt kê sự thật đạt 9/9 đúng, không bịa số.
+}
+
+\cleardoublepage
+\begingroup
+\setlength\parskip{0pt}
+\setstretch{1.22}
+\tableofcontents
+\cleardoublepage
+\listoffigures
+\cleardoublepage
+\listoftables
+\endgroup
+
+\cleardoublepage
+\chapter*{Danh mục từ viết tắt}
+\begin{tuviettat}
+  \item[AASM] American Academy of Sleep Medicine -- Viện Hàn lâm Y học Giấc ngủ Hoa Kỳ
+  \item[ACNS] American Clinical Neurophysiology Society -- Hiệp hội Thần kinh Sinh lý Lâm sàng Hoa Kỳ
+  \item[AFH] Adaptive Frequency Hopping -- Nhảy tần thích ứng
+  \item[API] Application Programming Interface -- Giao diện lập trình ứng dụng
+  \item[ARM64] Advanced RISC Machine 64-bit -- Kiến trúc vi xử lý 64-bit tiêu thụ điện năng thấp
+  \item[AWS] Amazon Web Services -- Nền tảng điện toán đám mây của Amazon
+  \item[BLE] Bluetooth Low Energy -- Bluetooth năng lượng thấp
+  \item[BPM] Beats Per Minute -- Số nhịp tim trên phút
+  \item[CCCD] Client Characteristic Configuration Descriptor -- Bộ mô tả cấu hình đặc trưng phía máy khách (UUID \code{0x2902})
+  \item[CI/CD] Continuous Integration / Continuous Delivery -- Tích hợp và triển khai liên tục
+  \item[DSP] Digital Signal Processing -- Xử lý tín hiệu số
+  \item[EC2] Elastic Compute Cloud -- Dịch vụ máy chủ ảo của AWS
+  \item[ECG] Electrocardiogram -- Điện tâm đồ
+  \item[EEG] Electroencephalography -- Điện não đồ
+  \item[EMG] Electromyography -- Điện cơ đồ (nhiễu cơ)
+  \item[EOG] Electrooculography -- Điện nhãn đồ (nhiễu chớp/đảo mắt)
+  \item[GAP] Generic Access Profile -- Hồ sơ truy cập chung trong BLE
+  \item[GATT] Generic Attribute Profile -- Hồ sơ thuộc tính chung trong BLE
+  \item[HR / HRV] Heart Rate / Heart Rate Variability -- Nhịp tim / Biến thiên nhịp tim
+  \item[HTTPS/WSS] Hypertext Transfer Protocol Secure / WebSocket Secure -- Giao thức truyền tải web và WebSocket bảo mật
+  \item[IQR] Interquartile Range -- Độ trải giữa (tứ phân vị)
+  \item[LLM] Large Language Model -- Mô hình ngôn ngữ lớn
+  \item[LOF] Local Outlier Factor -- Hệ số ngoại lai cục bộ
+  \item[MAD] Median Absolute Deviation -- Độ lệch tuyệt đối trung vị
+  \item[ONNX] Open Neural Network Exchange -- Định dạng mô hình mạng nơ-ron mở
+  \item[PCM16] Pulse-Code Modulation 16-bit -- Âm thanh xung mã hóa 16-bit không nén
+  \item[PPG] Photoplethysmography -- Quang thể tích đồ
+  \item[PSD] Power Spectral Density -- Mật độ phổ công suất
+  \item[PSG] Polysomnography -- Đa ký giấc ngủ
+  \item[REST] Representational State Transfer -- Kiểu kiến trúc giao diện dịch vụ web
+  \item[RMSSD] Root Mean Square of Successive Differences -- Căn bậc hai trung bình bình phương sai phân kế tiếp
+  \item[SAM] Serverless Application Model -- Khung triển khai hạ tầng serverless của AWS
+  \item[SDNN] Standard Deviation of NN Intervals -- Độ lệch chuẩn các khoảng R--R bình thường
+  \item[SEF95] Spectral Edge Frequency 95\% -- Tần số biên phổ chứa 95\% năng lượng
+  \item[SOS] Second-Order Sections -- Biểu diễn bộ lọc số dạng các khâu bậc hai
+  \item[\spo] Peripheral Capillary Oxygen Saturation -- Độ bão hòa oxy máu mao mạch ngoại vi
+  \item[STT / TTS] Speech-to-Text / Text-to-Speech -- Chuyển giọng nói thành văn bản / Văn bản thành giọng nói
+  \item[TSFM] Time-Series Foundation Model -- Mô hình nền tảng cho chuỗi thời gian
+  \item[UUID] Universally Unique Identifier -- Định danh duy nhất toàn cầu
+  \item[VAD] Voice Activity Detection -- Phát hiện hoạt động giọng nói
+\end{tuviettat}
+
+% ---------- PHẦN NỘI DUNG CHÍNH ----------
+\phanchinh
+
+% =====================================================================
+\chuong{Tổng quan}
+% =====================================================================
+
+\section{ĐẶT VẤN ĐỀ VÀ LÝ DO CHỌN ĐỀ TÀI}
+
+Nhu cầu tự theo dõi các chỉ số sinh lý cơ bản như nhịp tim, độ bão hòa oxy trong máu (\spo) và hoạt động sóng não (EEG) trong sinh hoạt hằng ngày, thiền, làm việc tập trung hay vận động ngày càng tăng cao. Sự phổ biến của các thiết bị đeo thương mại giá thành hợp lý giúp người dùng tiếp cận dữ liệu sinh lý không xâm lấn ngay tại nhà mà không cần tới phòng thí nghiệm chuyên dụng.
+
+Tuy nhiên, các thiết bị đeo thường hoạt động rời rạc với ứng dụng đóng của từng hãng, khó hợp nhất dữ liệu từ nhiều cảm biến khác nhau (ví dụ kết hợp điện não đồ của vòng đầu với nhịp tim chính xác từ đai ngực điện tâm đồ và \spo{} từ máy kẹp ngón). Bên cạnh đó, thao tác xem biểu đồ trên màn hình không phải lúc nào cũng thuận tiện khi người dùng đang thiền, nghỉ ngơi hoặc vận động, tạo ra nhu cầu tích hợp giao diện tương tác rảnh tay bằng giọng nói.
+
+Một thách thức quan trọng khác trong các hệ thống y tế cá nhân là sự đánh đổi giữa \textbf{quyền riêng tư, khả năng hoạt động ngoại tuyến} và \textbf{năng lực tính toán của mô hình AI}. Nếu toàn bộ dữ liệu và trợ lý giọng nói đều phụ thuộc vào đám mây hoặc API thương mại bên thứ ba, hệ thống sẽ ngừng hoạt động khi mất Internet, phát sinh chi phí vận hành liên tục và làm tăng nguy cơ rò rỉ dữ liệu sức khỏe nhạy cảm. Ngược lại, việc đưa cả luồng thu nhận cảm biến, giao diện trực quan, mô hình phát hiện bất thường và trợ lý giọng nói cục bộ lên một máy tính nhúng nhỏ gọn như Raspberry Pi 4 (4~GB RAM) đòi hỏi thiết kế kiến trúc tối giản, kiểm soát chặt ngân sách bộ nhớ và tối ưu độ trễ.
+
+Từ các yêu cầu thực tiễn đó, đề tài \textit{``Xây dựng hệ thống giám sát tín hiệu sinh lý từ thiết bị đeo tích hợp trợ lý giọng nói trên Raspberry Pi 4 và AWS''} được thực hiện nhằm xây dựng một giải pháp mở, linh hoạt, lấy \textbf{pipeline All-in-One chạy trực tiếp trên Raspberry Pi 4} làm kiến trúc chính để vận hành độc lập tại biên, đồng thời cung cấp \textbf{pipeline mở rộng trên AWS Cloud và EC2} cho nhu cầu lưu trữ dài hạn, truy cập từ xa và khai thác mô hình AI lớn hơn.
+
+\section{MỤC TIÊU VÀ PHẠM VI ĐỀ TÀI}
+
+\subsection{Mục tiêu đề tài}
+
+Hệ thống hướng đến các mục tiêu kỹ thuật chính sau:
+\begin{enumerate}
+  \item Thu nhận đồng thời và ổn định dữ liệu qua Bluetooth Low Energy (BLE) từ ba thiết bị đeo thương mại: \textbf{Muse 2} (EEG 4 kênh, PPG, IMU), \textbf{Magene H303} (ECG nhịp tim và khoảng R--R) và \textbf{Yuwell YX110} (\spo{} và nhịp mạch theo lần đo).
+  \item Xử lý tín hiệu số tại biên để trích xuất vector 72 đặc trưng EEG, ước lượng nhịp tim từ PPG có lọc ngoại lai, kiểm chứng chất lượng tín hiệu sinh lý và lưu trữ bền vững theo hợp đồng dữ liệu JSON Schema thống nhất.
+  \item Thiết kế và triển khai \textbf{pipeline chính (All-in-One trên Raspberry Pi 4)} tích hợp trọn vẹn thu nhận BLE, cơ sở dữ liệu cục bộ SQLite, máy chủ API, Web Dashboard song ngữ Việt -- Anh, mô-đun phát hiện bất thường, tính điểm tổng hợp phiên đo (\code{overall\_score}) và trợ lý giọng nói/văn bản cục bộ không phụ thuộc AWS.
+  \item Xây dựng và kiểm chứng \textbf{pipeline mở rộng (Cloud AWS và EC2)} phục vụ đồng bộ dữ liệu có hàng đợi chịu lỗi mạng, lưu trữ dữ liệu thô nén trên S3, tổng hợp chỉ số hằng đêm, Web Dashboard công khai và trợ lý giọng nói sử dụng Docker cùng Tailscale Funnel.
+  \item Đánh giá định lượng các mô hình phát hiện bất thường chuỗi thời gian, mô hình ngôn ngữ lớn (LLM) mở cho báo cáo tự động, độ trễ phản hồi trợ lý giọng nói và khả năng chống bịa số liệu sinh lý.
+\end{enumerate}
+
+\subsection{Phạm vi và giới hạn thực tế của đề tài}
+
+Để bảo đảm tính trung thực khoa học và bám sát phần cứng thực tế, đề tài xác định rõ các giới hạn sau:
+\begin{itemize}
+  \item \textbf{Không có thiết bị đeo nền 24/7:} dữ liệu chỉ được ghi khi người dùng chủ động đeo Muse 2, Magene H303 hoặc kẹp ngón Yuwell YX110. Các trường chưa đo được bỏ trống hoặc hiển thị \code{--}, tuyệt đối không điền giá trị giả lập.
+  \item \textbf{Không đo huyết áp:} do không có cảm biến huyết áp phần cứng, toàn bộ trường huyết áp đã được loại bỏ khỏi JSON Schema, dữ liệu mẫu, giao diện Web Dashboard và system prompt của trợ lý giọng nói để tránh hiển thị sai lệch.
+  \item \textbf{Chưa triển khai phân giai đoạn giấc ngủ:} phân tích giới hạn phần cứng (Muse 2 pin chỉ khoảng 4--5 giờ, khung cứng gây cấn khi nằm và không có EOG/EMG chuẩn AASM; YX110 tự tắt sau khoảng 8~s; không có dữ liệu đa ký giấc ngủ PSG làm nhãn chuẩn) dẫn đến đề xuất chưa thực hiện phân giai đoạn giấc ngủ trong phạm vi Đồ án 2, mà tập trung vào các phiên đo chủ động (\code{meditation}, \code{focus}, \code{stress}, \code{workout}).
+  \item \textbf{Phát hiện bất thường hiện tập trung vào H303 và YX110:} theo định hướng của giảng viên hướng dẫn, giai đoạn thử nghiệm mô hình chuỗi thời gian và báo cáo tự động được ưu tiên hoàn thiện trên nhịp tim và \spo{} trước khi mở rộng sang phân loại EEG.
+\end{itemize}
+
+Luồng dữ liệu tổng quan của hệ thống được trình bày ở Hình~\ref{fig:overview}.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}
+    \node[bcdev, text width=25mm] (muse) at (0,1.4) {Muse 2\\(EEG, PPG)};
+    \node[bcdev, text width=25mm] (h303) at (0,0) {Magene H303\\(nhịp tim, R--R)};
+    \node[bcdev, text width=25mm] (yx) at (0,-1.4) {Yuwell YX110\\(\spo, mạch)};
+    \node[bcmain, text width=36mm, minimum height=24mm] (pi) at (4.8,0) {\textbf{Raspberry Pi 4}\\thu nhận, lưu SQLite,\\phân tích, trợ lý cục bộ};
+    \node[bcbox, text width=30mm] (dash) at (10.8,0) {Web Dashboard\\và trợ lý\\(người dùng)};
+    \node[bcbox, text width=36mm] (aws) at (4.8,-3.2) {AWS\\(API Gateway, Lambda,\\DynamoDB, S3)};
+    \node[bcbox, text width=30mm] (web) at (10.8,-3.2) {Web trên\\GitHub Pages};
+    \node[bcbox, text width=26mm] (ec2) at (14.6,-3.2) {Trợ lý trên\\EC2};
+    \draw[bcarr] (muse.east) -- (pi.170);
+    \draw[bcarr] (h303.east) -- node[above, font=\footnotesize] {BLE} (pi.west);
+    \draw[bcarr] (yx.east) -- (pi.190);
+    \draw[bcarr, <->] (pi) -- node[above, font=\footnotesize] {HTTPS/LAN} (dash);
+    \draw[bcarr, dashed] (pi) -- node[right, font=\footnotesize] {đồng bộ (tùy chọn)} (aws);
+    \draw[bcarr] (aws) -- (web);
+    \draw[bcarr, <->] (web) -- (ec2);
+  \end{tikzpicture}}
+  \caption{Sơ đồ khối tổng quan của hệ thống.}
+  \label{fig:overview}
+\end{figure}
+
+\section{THIẾT BỊ PHẦN CỨNG VÀ QUY TẮC HỢP NHẤT CẢM BIẾN}
+
+\subsection{Cấu hình phần cứng sử dụng}
+
+Bảng~\ref{tab:hardware} tổng hợp thông số phần cứng của ba cảm biến đeo, thiết bị biên chính Raspberry Pi 4, máy phát triển đối chứng và máy chủ ảo EC2 phục vụ pipeline mở rộng.
+
+\begin{table}[htbp]
+  \caption{Thông số kỹ thuật các thiết bị phần cứng trong hệ thống}
+  \label{tab:hardware}
+  \begin{tabularx}{\textwidth}{@{}P{3.0cm}P{4.1cm}L@{}}
+    \toprule
+    \textbf{Thiết bị} & \textbf{Thông số chính} & \textbf{Vai trò trong hệ thống} \\
+    \midrule
+    Muse 2 (InteraXon) & EEG 4 kênh (\code{TP9, AF7, AF8, TP10}) 256~Hz; PPG 3 kênh 64~Hz; IMU 52~Hz; BLE \code{0xFE8D} & Thu sóng não EEG, PPG dự phòng nhịp tim và chuyển động đầu \\
+    \addlinespace[2pt]
+    Magene H303 & Đai ngực ECG; BLE 4.2 chuẩn \code{0x180D}; dải 30--240~BPM; pin CR2032 (~1.000~h) & Nguồn nhịp tim chính và khoảng R--R (HRV) ít nhiễu vận động \\
+    \addlinespace[2pt]
+    Yuwell YX110 & Kẹp ngón quang học; BLE riêng \code{0xFFE0}; đo \textit{spot-check} (tự tắt ~8~s) & Đo độ bão hòa oxy máu \spo{} và nhịp mạch đối chứng \\
+    \addlinespace[2pt]
+    Raspberry Pi 4 Model B & BCM2711 Quad-core Cortex-A72; 4~GB RAM; ARM64; chip combo Wi-Fi/BT BCM43455 & \textbf{Thiết bị biên chính:} chạy toàn bộ pipeline All-in-One hoặc làm gateway đồng bộ AWS \\
+    \addlinespace[2pt]
+    PC phát triển & Intel Core i5-1135G7; 16~GB RAM; không GPU rời; Ubuntu 26.04 LTS & Phát triển, kiểm thử đơn vị, đối chứng BLE và benchmark mô hình \\
+    \addlinespace[2pt]
+    AWS EC2 \code{m7i-flex.large} & 2 vCPU x86\_64; 8~GB RAM; Docker Compose + Tailscale Funnel & Pipeline mở rộng: chạy trợ lý giọng nói với mô hình lớn hơn (\code{distil-small.en} + \code{qwen2.5:1.5b}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Quy tắc hợp nhất cảm biến (Sensor Fusion)}
+
+Khi nhiều thiết bị đeo cùng cung cấp một chỉ số sinh lý trong cùng phiên đo, hệ thống áp dụng thứ tự ưu tiên cố định được xác lập từ kết quả kiểm chứng thực nghiệm (trình bày ở Mục~3.2):
+\begin{itemize}
+  \item \textbf{Nhịp tim (HR):} ưu tiên 1 là \code{magene\_h303} (ECG ngực, độ ổn định cao); ưu tiên 2 là \code{muse2\_ppg} (chỉ dùng dự phòng khi không đeo H303); ưu tiên 3 là \code{yuwell\_yx110} (nhịp mạch kèm lần đo \spo).
+  \item \textbf{Biến thiên nhịp tim (HRV -- RMSSD):} chỉ định nghĩa từ \code{magene\_h303}. Hiện tạm ẩn (\code{--}) trên giao diện vì thực nghiệm phát hiện H303 phát lặp giá trị R--R ở tần số 2~Hz thay vì từng nhịp thật.
+  \item \textbf{Độ bão hòa oxy máu (\spo):} chỉ lấy duy nhất từ \code{yuwell\_yx110}.
+\end{itemize}
+
+\section{TIẾN HÓA KIẾN TRÚC VÀ BỐ CỤC BÁO CÁO}
+
+\subsection{Quá trình tiến hóa của kiến trúc hệ thống}
+
+Trong giai đoạn đầu (Hè 2026), thiết kế ban đầu dự kiến sử dụng đồng hồ thông minh, Google Health Connect, thư viện BrainFlow, AWS IoT Core MQTT và dịch vụ giọng nói đám mây. Qua quá trình khảo sát phần cứng và triển khai theo phương pháp ``lát cắt dọc nhỏ nhất'' từ tháng 9 đến tháng 12/2026, kiến trúc được tinh gọn qua hai cột mốc quan trọng:
+\begin{itemize}
+  \item \textbf{Giai đoạn Cloud AWS (Tuần 45--48):} thay đồng hồ thông minh bằng H303 và YX110; thay BrainFlow bằng \code{bleak} và bộ giải mã thuần Python để tránh biên dịch C++ trên ARM64; lược bỏ MQTT và các bảng DynamoDB dư thừa; hoàn tất luồng dữ liệu đầu-cuối từ cảm biến $\rightarrow$ Pi 4 $\rightarrow$ AWS (API Gateway, Lambda, DynamoDB, S3) $\rightarrow$ Web Dashboard (GitHub Pages) $\rightarrow$ Voice Agent trên EC2.
+  \item \textbf{Giai đoạn All-in-One trên Raspberry Pi 4 (hiện tại -- kiến trúc chính):} đóng gói toàn bộ API cục bộ, Web Dashboard song ngữ VI/EN, mô-đun phát hiện bất thường và tính điểm \code{health\_analyzer.py}, điều khiển kết nối BLE trực tiếp trên web và trợ lý giọng nói/văn bản cục bộ vào \code{03\_Code/05\_pi-edge/}. Kiến trúc này cho phép hệ thống vận hành hoàn chỉnh chỉ với một bo mạch Raspberry Pi 4 mà không bắt buộc kết nối AWS hay EC2, đồng thời vẫn giữ nguyên khả năng đồng bộ song song lên đám mây.
+\end{itemize}
+
+\subsection{Bố cục báo cáo}
+
+Phần còn lại của báo cáo được tổ chức thành ba chương chính:
+\begin{itemize}
+  \item \textbf{Chương 2 -- Cơ sở lý thuyết:} trình bày nền tảng sinh lý và vật lý của EEG, ECG/HRV, PPG, \spo; các thuật toán lọc số, Welch PSD, 72 đặc trưng EEG; giao thức BLE và đặc tả gói tin của ba cảm biến; lý thuyết phát hiện bất thường, mô hình giọng nói cục bộ và hợp đồng dữ liệu JSON Schema.
+  \item \textbf{Chương 3 -- Thiết kế và triển khai hệ thống:} mô tả kiến trúc hai pipeline, lớp thu nhận BLE dùng chung và kết quả kiểm chứng tín hiệu; đi sâu vào \textbf{pipeline chính All-in-One trên Raspberry Pi 4} (\code{pi\_server.py}, \code{health\_analyzer.py}, trợ lý giọng nói/văn bản cục bộ, Web Dashboard); trình bày \textbf{pipeline mở rộng Cloud AWS và EC2}; cùng kết quả đánh giá mô hình bất thường, LLM, chịu lỗi mạng và kiểm thử tự động.
+  \item \textbf{Chương 4 -- Tổng kết và ứng dụng:} tổng hợp các kết quả đạt được, so sánh ưu/nhược điểm và kịch bản ứng dụng thực tế của hai pipeline, nêu rõ các hạn chế hiện tại và đề xuất hướng phát triển tiếp theo.
+\end{itemize}
+
+% =====================================================================
+\chuong{Cơ sở lý thuyết}
+% =====================================================================
+
+\section{TÍN HIỆU SINH LÝ ĐA KÊNH}
+
+\subsection{Điện não đồ (EEG)}
+
+\subsubsection{Nguồn gốc sinh học và nguyên lý đo}
+
+Theo Jadeja \cite{jadeja2021}, tín hiệu điện não đồ (EEG) ghi được trên da đầu chủ yếu bắt nguồn từ sự tổng hợp điện thế hậu synap kích thích và ức chế (EPSP/IPSP) của các tế bào tháp (\textit{pyramidal cells}) nằm ở lớp nông vỏ não. Khác với điện thế hoạt động diễn ra rất nhanh và cục bộ, hoạt động synap tồn tại liên tục và tạo thành các lưỡng cực điện định hướng vuông góc với bề mặt vỏ não. Các cấu trúc dưới vỏ như đồi thị (\textit{thalamus}) và hệ lưới hoạt hóa (\textit{RAS}) đóng vai trò đồng bộ hóa các lưỡng cực này thành những nhịp dao động điện đặc trưng.
+
+Để tạo ra tín hiệu đủ lớn quan sát được xuyên qua hộp sọ, cần tối thiểu khoảng 6--10~cm$^2$ vỏ não hoạt động đồng bộ. Do điện trở của mô và xương sọ làm suy giảm mạnh biên độ, hiệu điện thế trên da đầu rất nhỏ (cỡ $\mu$V) và phải được khuếch đại vi sai khoảng 1.000--100.000 lần (60--100~dB). Ưu điểm nổi bật của EEG là tính không xâm lấn và độ phân giải thời gian cao (cỡ mili-giây), đổi lại độ phân giải không gian hạn chế vì mỗi điện cực thu tín hiệu trộn lẫn từ một vùng vỏ não rộng.
+
+\subsubsection{Các dải sóng não chuẩn}
+
+Dựa trên thành phần tần số, tín hiệu EEG được phân chia thành năm dải sóng cơ bản khớp trực tiếp với hằng số \code{BANDS} trong mã nguồn \code{04\_Data/gateway/features.py} (Bảng~\ref{tab:eeg-bands}).
+
+\begin{table}[H]
+  \caption{Phân loại năm dải sóng não chuẩn và ý nghĩa sinh lý}
+  \label{tab:eeg-bands}
+  \begin{tabularx}{\textwidth}{@{}P{2.2cm}P{1.7cm}P{2.7cm}L@{}}
+    \toprule
+    \textbf{Dải sóng} & \textbf{Tần số} & \textbf{Vùng phân bố} & \textbf{Ý nghĩa sinh lý và lưu ý trên Muse 2} \\
+    \midrule
+    Delta ($\delta$) & 1--4~Hz & Lan tỏa / vùng trán khi ngủ sâu & Đặc trưng cho ngủ sâu không REM; ở người tỉnh táo dễ bị đẩy cao (0,44--0,71) trên hai kênh trán \code{AF7/AF8} do nhiễu chớp mắt \\
+    \addlinespace[2pt]
+    Theta ($\theta$) & 4--8~Hz & Trán giữa / thái dương & Liên quan đến buồn ngủ, thư giãn sâu, thiền định và trí nhớ làm việc \\
+    \addlinespace[2pt]
+    Alpha ($\alpha$) & 8--12~Hz & Chẩm -- thái dương sau & Thư giãn tỉnh táo khi nhắm mắt; giảm mạnh khi mở mắt hoặc tập trung (\textit{hiệu ứng Berger}); thể hiện rõ trên \code{TP9/TP10} \\
+    \addlinespace[2pt]
+    Beta ($\beta$) & 12--30~Hz & Trán -- trung tâm & Tỉnh táo chủ động, tập trung nhận thức hoặc căng thẳng; nhạy với nhiễu cơ hàm và cơ trán \\
+    \addlinespace[2pt]
+    Gamma ($\gamma$) & 30--45~Hz & Phân bố rộng & Xử lý nhận thức bậc cao; được cắt trần ở 45~Hz để tránh nhiễu điện lưới 50~Hz, rất nhạy với nhiễu cơ EMG \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsubsection{Hệ thống điện cực 10--20, cấu hình Muse 2 và phân loại nhiễu}
+
+Hệ thống quốc tế 10--20 (danh pháp kết hợp sửa đổi ACNS) \cite{jadeja2021} xác định vị trí điện cực theo tỷ lệ 10\% và 20\% dựa trên bốn mốc giải phẫu: gốc mũi (\textit{nasion}), ụ chẩm ngoài (\textit{inion}) và hai điểm trước tai. Các chữ cái biểu thị vùng vỏ não tương ứng (\code{Fp}, \code{F}, \code{T}, \code{C}, \code{P}, \code{O}); số lẻ nằm ở bán cầu trái, số chẵn ở bán cầu phải và ký tự \code{z} nằm trên đường giữa.
+
+Vòng đầu \textbf{Muse 2} sử dụng bốn điện cực đo dạng mắc tham chiếu (\textit{referential montage}) so với điện cực tham chiếu đặt ở trán giữa (\code{Fpz}):
+\begin{itemize}
+  \item \textbf{Hai kênh sau tai (\code{TP9}, \code{TP10}):} nằm gần vùng chẩm -- thái dương sau, ghi nhận tốt nhịp Alpha khi người dùng nhắm mắt.
+  \item \textbf{Hai kênh trán (\code{AF7}, \code{AF8}):} nhạy với hoạt động nhận thức và đồng thời dễ bị ảnh hưởng bởi nhiễu chớp mắt.
+\end{itemize}
+
+Vị trí các điện cực được minh họa ở Hình~\ref{fig:electrodes}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[x=32mm, y=32mm, font=\footnotesize,
+      el/.style={circle, draw, thick, fill=blue!20, inner sep=2.2pt},
+      ref/.style={circle, draw, thick, fill=orange!50, inner sep=2.2pt}]
+    \draw[thick] (-0.13,0.99) -- (0,1.17) -- (0.13,0.99);
+    \draw[thick, fill=white] (-1.04,0) ellipse [x radius=0.08, y radius=0.22];
+    \draw[thick, fill=white] (1.04,0) ellipse [x radius=0.08, y radius=0.22];
+    \draw[thick] (0,0) circle [radius=1];
+    \node[ref, label={[align=center]below:\code{Fpz}\\(tham chiếu)}] at (0,0.80) {};
+    \node[el, label=below:\code{AF7}] at (-0.50,0.70) {};
+    \node[el, label=below:\code{AF8}] at (0.50,0.70) {};
+    \node[el, label=right:\code{TP9}] at (-0.90,-0.33) {};
+    \node[el, label=left:\code{TP10}] at (0.90,-0.33) {};
+    \node at (0,1.29) {Mũi (\textit{nasion})};
+    \node at (0,-1.13) {Gáy (\textit{inion})};
+    \node at (-1.35,0) {Tai trái};
+    \node at (1.35,0) {Tai phải};
+  \end{tikzpicture}
+  \caption{Vị trí gần đúng của các điện cực trên Muse 2 theo hệ 10--20 (nhìn từ trên xuống).}
+  \label{fig:electrodes}
+\end{figure}
+
+Vì \code{Fpz} nằm ngay trên trán nên khi chớp mắt hoặc đảo mắt, điện thế tại đây có thể biến thiên lớn và gây ra hiện tượng \textit{điện cực tham chiếu tích cực (active reference)}, làm nhiễu lan truyền đồng loạt sang các kênh còn lại. Ngoài ra, khác với điện cực ướt có gel dẫn điện trong lâm sàng (trở kháng tiếp xúc $< 5~\text{k}\Omega$), điện cực khô của Muse 2 có trở kháng cao và phụ thuộc vào độ ẩm da cũng như lực ép vòng đầu \cite{aeta2025}.
+
+Các nguồn nhiễu (artifacts) phổ biến trên EEG gồm hai nhóm:
+\begin{itemize}
+  \item \textbf{Nhiễu ngoại sinh:} nhiễu điện lưới 50~Hz tại Việt Nam (loại bỏ bằng bộ lọc Notch 50~Hz), tiếp xúc điện cực kém gây xung gai cục bộ và mồ hôi tạo trôi đường nền tần số thấp.
+  \item \textbf{Nhiễu nội sinh:} nhiễu chớp/đảo mắt (EOG, sóng chậm $< 4$~Hz ở \code{AF7/AF8}), nhiễu cơ (EMG, tần số cao $> 30$~Hz từ cơ trán, cơ thái dương, hoạt động nhai -- là lý do hệ thống cách ly EEG trong phiên \code{workout}) và nhiễu điện tim/mạch đập (EKG).
+\end{itemize}
+
+\subsection{Điện tâm đồ (ECG), khoảng R--R và biến thiên nhịp tim (HRV)}
+
+Đai ngực Magene H303 ghi điện thế hoạt động của tim trực tiếp trên bề mặt ngực. Do biên độ phức bộ QRS lớn (cỡ mV) và vị trí cố định trước ngực, tín hiệu điện tâm đồ ít chịu ảnh hưởng của nhiễu chuyển động hơn cảm biến quang học. Khoảng thời gian giữa hai đỉnh R liên tiếp được gọi là khoảng \textit{R--R interval} (đơn vị ms).
+
+Vị trí đeo đai được mô phỏng ở Hình~\ref{fig:h303}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[font=\footnotesize, line cap=round, line join=round]
+    % head and torso, front view
+    \draw[thick] (0,3.35) circle [radius=0.55];
+    \draw[thick] (-0.22,2.85) -- (-0.25,2.55) .. controls (-0.9,2.45) and (-1.75,2.3) .. (-1.85,1.7) -- (-2.15,-0.2) -- (-1.75,-0.28) -- (-1.35,1.3) -- (-1.1,-1.0) -- (1.1,-1.0) -- (1.35,1.3) -- (1.75,-0.28) -- (2.15,-0.2) -- (1.85,1.7) .. controls (1.75,2.3) and (0.9,2.45) .. (0.25,2.55) -- (0.22,2.85);
+    % chest strap just below the pectorals, with the sensor module
+    \fill[black!70] (-1.24,0.55) rectangle (1.24,0.85);
+    \draw[thick, fill=red!30, rounded corners=3pt] (-0.45,0.45) rectangle (0.45,0.95);
+    \node at (0,0.7) {H303};
+    % BLE link
+    \foreach \r in {0.25,0.45,0.65} \draw[blue, thick] (2.45,0.7) ++(-40:\r) arc [start angle=-40, end angle=40, radius=\r];
+    \draw[dashed] (0.45,0.7) -- (2.4,0.7);
+    \node[anchor=west] at (3.2,0.7) {BLE tới Raspberry Pi 4};
+    \draw (-0.8,0.55) -- (-2.6,-0.6) node[left, align=right] {Đai đàn hồi có điện cực\\áp sát da, ngay dưới ngực};
+  \end{tikzpicture}
+  \caption{Mô phỏng vị trí đeo đai ngực Magene H303.}
+  \label{fig:h303}
+\end{figure}
+
+Trên cửa sổ trượt 60~s, sau khi loại các khoảng R--R phi sinh lý ngoài vùng $(300, 2000)$~ms (tương ứng ngoài 30--200~BPM) và yêu cầu tối thiểu $N \ge 10$ nhịp, hàm \code{hrv()} lần lượt tính nhịp tim trung bình, RMSSD và SDNN theo các công thức~(\ref{eq:hr-rr})--(\ref{eq:sdnn}):
+\begin{equation}
+  \text{HR} = \frac{60000}{\overline{RR}} \quad (\text{BPM})
+  \label{eq:hr-rr}
+\end{equation}
+\begin{equation}
+  \text{RMSSD} = \sqrt{\frac{1}{N-1}\sum_{i=1}^{N-1}\left(RR_{i+1}-RR_i\right)^2} \quad (\text{ms})
+  \label{eq:rmssd}
+\end{equation}
+\begin{equation}
+  \text{SDNN} = \sqrt{\frac{1}{N-1}\sum_{i=1}^{N}\left(RR_i-\overline{RR}\right)^2} \quad (\text{ms})
+  \label{eq:sdnn}
+\end{equation}
+Trong đó, $\overline{RR}$ là giá trị trung bình của các khoảng R--R hợp lệ. RMSSD phản ánh biến thiên ngắn hạn liên quan đến trương lực thần kinh phó giao cảm, còn SDNN đánh giá độ biến thiên tổng thể trong cửa sổ quan sát.
+
+\subsection{Quang thể tích đồ (PPG) và độ bão hòa oxy máu (\spo)}
+
+\textbf{Quang thể tích đồ (PPG)} trên Muse 2 hoạt động ở tần số lấy mẫu 64~Hz bằng cách phát ánh sáng hồng ngoại vào vùng trán và thu cường độ ánh sáng phản xạ biến thiên theo thể tích máu mao mạch qua từng nhịp đập. Do dễ nhạy với chuyển động cơ trán và độ lỏng của vòng đầu, tín hiệu PPG chỉ được sử dụng làm nguồn dự phòng nhịp tim.
+
+\textbf{Đo độ bão hòa oxy máu (\spo)} trên máy kẹp ngón Yuwell YX110 dựa trên định luật Beer--Lambert với hai bước sóng: ánh sáng đỏ ($\approx 660$~nm, hấp thụ mạnh bởi deoxyhemoglobin Hb) và ánh sáng hồng ngoại ($\approx 905$~nm, hấp thụ mạnh bởi oxyhemoglobin HbO$_2$). Thiết bị tách thành phần dao động theo nhịp mạch ($AC$) và thành phần nền tĩnh ($DC$) để tính tỷ số điều chế~(\ref{eq:spo2-r}), sau đó ánh xạ qua đường cong hiệu chuẩn thực nghiệm sang phần trăm bão hòa oxy máu~(\ref{eq:spo2}):
+\begin{equation}
+  R = \frac{AC_{\text{red}} / DC_{\text{red}}}{AC_{\text{IR}} / DC_{\text{IR}}}
+  \label{eq:spo2-r}
+\end{equation}
+\begin{equation}
+  \text{SpO}_2 = \frac{[\text{HbO}_2]}{[\text{HbO}_2] + [\text{Hb}]} \times 100\%
+  \label{eq:spo2}
+\end{equation}
+Nguyên lý đo của máy kẹp ngón được mô phỏng ở Hình~\ref{fig:yx110}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[font=\footnotesize, line cap=round]
+    % finger, side view
+    \draw[thick, fill=orange!20] (-3.4,-0.45) -- (1.4,-0.45) arc [start angle=-90, end angle=90, radius=0.45] -- (-3.4,0.45);
+    \draw[thick] (0.75,0.43) .. controls (1.1,0.2) and (1.45,0.25) .. (1.7,0.3);
+    % clip shells
+    \draw[thick, fill=black!12, rounded corners=6pt] (-1.1,0.45) rectangle (2.3,1.35);
+    \draw[thick, fill=black!12, rounded corners=6pt] (-1.1,-1.35) rectangle (2.3,-0.45);
+    \draw[thick, fill=white] (-0.75,0) ++(0,0.45) -- ++(-0.35,0.25);
+    \node at (0.6,1.05) {Yuwell YX110};
+    % one LED package (bottom) emits both wavelengths; only the red one is visible
+    \fill[red] (0.6,-0.55) circle [radius=0.13];
+    \draw[thick, fill=blue!30] (0.25,0.49) rectangle (0.95,0.67);
+    \draw[red, thick, ->] (0.55,-0.42) -- (0.48,0.45);
+    \draw[violet, thick, dashed, ->] (0.65,-0.42) -- (0.72,0.45);
+    \draw (0.75,-0.57) -- (2.8,-0.75) node[right, align=left] {Cụm LED: đỏ (660~nm, thấy được)\\và hồng ngoại (905~nm, không thấy)};
+    \draw (0.95,0.6) -- (2.8,0.75) node[right] {Cảm biến thu ánh sáng};
+    \node at (-2.3,0) {Ngón tay};
+  \end{tikzpicture}
+  \caption{Mô phỏng nguyên lý đo \spo{} của máy kẹp ngón Yuwell YX110.}
+  \label{fig:yx110}
+\end{figure}
+
+Trong thực hành lâm sàng cơ bản và bộ kiểm thử của đề tài, \spo{} từ 95--100\% được xem là bình thường, 91--94\% là giảm oxy máu nhẹ cần theo dõi, và dưới 90\% là mức cảnh báo giảm oxy máu nặng.
+
+\section{XỬ LÝ TÍN HIỆU SỐ VÀ TRÍCH XUẤT ĐẶC TRƯNG}
+
+\subsection{Tiền xử lý lọc không lệch pha và phổ công suất Welch PSD}
+
+Quy trình xử lý tín hiệu EEG tại biên (cài đặt trong \fpath{04_Data/gateway/features.py}) được biểu diễn ở Hình~\ref{fig:dsp-pipeline}. Tín hiệu 4 kênh lấy mẫu ở 256~Hz được đưa vào cửa sổ trượt dài 4~s (1.024 mẫu, bước trượt 1~s; bắt đầu xuất đặc trưng khi tích lũy tối thiểu 2~s dữ liệu).
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=10mm and 6mm]
+    \node[bcdev, minimum width=23mm] (in) {EEG 4 kênh\\(256~Hz)};
+    \node[bcbox, right=of in, text width=30mm] (win) {Cửa sổ trượt\\4~s (bước 1~s)};
+    \node[bcbox, right=of win, text width=32mm] (notch) {IIR Notch 50~Hz\\($Q=30$, \code{filtfilt})};
+    \node[bcbox, right=of notch, text width=32mm] (hp) {Butterworth HP\\bậc 2, 1~Hz (SOS)};
+    \node[bcbox, below=of notch, text width=32mm] (psd) {Welch PSD\\15 đặc trưng phổ};
+    \node[bcbox, below=of hp, text width=32mm] (hj) {Hjorth (miền thời gian)\\3 đặc trưng};
+    \node[bcbox, below=of win, text width=30mm] (mask) {\code{clean\_channels()}\\trên tín hiệu thô};
+    \coordinate (mid) at ($(psd)!0.5!(hj)$);
+    \node[bcmain, text width=34mm, anchor=north] (out) at ([yshift=-15mm]mid) {Vector 72 đặc trưng\\(4 kênh $\times$ 18)};
+    \node[bcmain, text width=30mm] (avg) at (mask |- out) {\code{average\_eeg}\\của phiên};
+
+    \draw[bcarr] (in) -- (win);
+    \draw[bcarr] (win) -- (notch);
+    \draw[bcarr] (notch) -- (hp);
+    \draw[bcarr] (hp.south) -- (hj.north);
+    \draw[bcarr] ([yshift=-4mm]hp.south) -| (psd.north);
+    \draw[bcarr] (psd.south) |- ([yshift=4mm]out.north) -- (out.north);
+    \draw[bcarr] (hj.south) |- ([yshift=4mm]out.north) -- (out.north);
+    \draw[bcarr] (win) -- (mask);
+    \draw[bcarr] (mask) -- node[left, font=\footnotesize] {bỏ kênh nhiễu} (avg);
+    \draw[bcarr] (out) -- (avg);
+  \end{tikzpicture}}
+  \caption{Chuỗi trích xuất 72 đặc trưng EEG mỗi giây và bước loại kênh nhiễu trước khi lấy trung bình phiên.}
+  \label{fig:dsp-pipeline}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Bộ lọc IIR Notch 50~Hz ($Q = 30$):} triệt tiêu hẹp đúng tần số nhiễu điện lưới 50~Hz (băng thông cắt $BW = f_0/Q \approx 1{,}67$~Hz) mà không làm suy giảm dải Gamma tới 45~Hz.
+  \item \textbf{Bộ lọc thông cao Butterworth bậc 2 tại 1,0~Hz (dạng SOS):} loại bỏ thành phần một chiều DC và trôi đường nền do mồ hôi hoặc chuyển động chậm. Cấu trúc \textit{Second-Order Sections (SOS)} đảm bảo ổn định số học tốt hơn dạng đa thức bậc cao.
+  \item \textbf{Lọc hai chiều không lệch pha (\code{filtfilt}/\code{sosfiltfilt}):} áp dụng lọc xuôi và ngược theo thời gian để triệt tiêu độ trễ pha, bảo toàn hình dạng sóng trong cửa sổ ngắn.
+  \item \textbf{Ước lượng mật độ phổ Welch PSD \cite{welch1967}:} chia cửa sổ tín hiệu thành các đoạn con \code{nperseg = min(len(x), 512)} (tức 2~s, độ phân giải tần số $\Delta f = 256/512 = 0{,}5$~Hz), nhân cửa sổ Hann với độ chồng lấp mặc định 50\% rồi lấy trung bình phổ chu kỳ nhằm giảm phương sai ước lượng so với một phép FFT đơn lẻ.
+  \item \textbf{Loại kênh nhiễu theo biên độ (\code{clean\_channels()}):} trong mỗi cửa sổ, kênh phẳng hoặc lệch quá 150~$\mu$V khỏi trung vị của tín hiệu thô (chớp mắt, cử động, tiếp xúc kém) không được đưa vào \code{average\_eeg} của phiên; đặc trưng theo từng giây vẫn được giữ nguyên trong hàng đợi. Đây là ngưỡng cố định, chưa thay thế được các phương pháp khử nhiễu như ICA.
+\end{itemize}
+
+\subsection{Vector 72 đặc trưng EEG}
+
+Theo thứ tự 4 kênh (\code{TP9}, \code{AF7}, \code{AF8}, \code{TP10}), mỗi kênh được rút trích chính xác 18 đặc trưng (tổng $4 \times 18 = 72$ đặc trưng mỗi giây), trình bày trong Bảng~\ref{tab:eeg-features}. Trong đó, ba thông số Hjorth được tham chiếu theo \cite{hjorth1970}.
+
+\begin{table}[H]
+  \caption{Ánh xạ 18 đặc trưng trích xuất trên mỗi kênh EEG (tổng 72 đặc trưng)}
+  \label{tab:eeg-features}
+  {\footnotesize
+  \begin{tabularx}{\textwidth}{@{}P{1.05cm}cP{2.7cm}P{4.9cm}L@{}}
+    \toprule
+    \textbf{Chỉ số} & \textbf{SL} & \textbf{Tên đặc trưng} & \textbf{Công thức / Định nghĩa} & \textbf{Ý nghĩa} \\
+    \midrule
+    0--4 & 5 & Log10 band power ($\delta,\theta,\alpha,\beta,\gamma$) & $\log_{10}\!\bigl(\sum_{f \in b} P(f) + 10^{-12}\bigr)$ & Năng lượng tuyệt đối, nén thang động \\
+    \addlinespace[2pt]
+    5--9 & 5 & Relative band power ($\delta,\theta,\alpha,\beta,\gamma$) & $P_b / \sum_{k=1}^{5} P_k$ & Tỷ trọng năng lượng mỗi dải \\
+    \addlinespace[2pt]
+    10--12 & 3 & Tỷ số dải tần & $\theta/\alpha$, $\alpha/\beta$, $\theta/\beta$ & Buồn ngủ, thư giãn, tải nhận thức \\
+    \addlinespace[2pt]
+    13 & 1 & Hjorth Activity & $\mathrm{Var}(x)$ & Công suất trung bình tín hiệu \\
+    \addlinespace[2pt]
+    14 & 1 & Hjorth Mobility & $\sqrt{\mathrm{Var}(x')/\mathrm{Var}(x)}$ & Tần số đặc trưng miền thời gian \\
+    \addlinespace[2pt]
+    15 & 1 & Hjorth Complexity & $\mathrm{Mob}(x')/\mathrm{Mob}(x)$ & Độ phức tạp so với sóng sin thuần \\
+    \addlinespace[2pt]
+    16 & 1 & SEF95 & $f^*$: $\sum_{f \le f^*} p_n(f) \ge 0{,}95$ & Tần số chứa 95\% năng lượng $[1,45)$~Hz \\
+    \addlinespace[2pt]
+    17 & 1 & Spectral Entropy chuẩn hóa & $-\dfrac{\sum p_n \log_2(p_n+10^{-12})}{\log_2 N}$ & Độ phẳng phổ (thấp khi rõ Alpha) \\
+    \bottomrule
+  \end{tabularx}}
+\end{table}
+
+Cần lưu ý rằng trong phiên bản hiện tại, hàm \code{summarize()} trong \code{session.py} đang tính trung bình 4 kênh cho các dải $\delta, \theta, \alpha, \beta$ (chỉ số 5--8) để ghi vào trường \code{average\_eeg} mà chưa tách riêng hai kênh sau tai (\code{TP9/TP10}) khỏi hai kênh trán (\code{AF7/AF8}). Trước khi lấy trung bình, các kênh nhiễu đã được loại theo quy tắc ở mục tiền xử lý.
+
+\subsection{Ước lượng nhịp tim từ PPG và lọc ngoại lai}
+
+Thuật toán \code{ppg\_bpm()} trong \code{features.py} xử lý kênh hồng ngoại PPG (64~Hz) trên bộ đệm tối đa 30~s (yêu cầu tối thiểu 20~s, tức 1.280 mẫu):
+\begin{enumerate}
+  \item Lọc thông dải Butterworth bậc 3 trong $[0{,}7;\; 3{,}0]$~Hz (tương ứng 42--180~BPM).
+  \item Tìm đỉnh sóng mạch bằng \code{find\_peaks} với khoảng cách tối thiểu $0{,}4$~s và độ nổi trội tối thiểu $0{,}5\,\sigma$.
+  \item Kiểm tra độ đều của khoảng đỉnh $iv$: nếu có trên 5 khoảng đỉnh và thỏa điều kiện~(\ref{eq:ppg-iqr}):
+  \begin{equation}
+    \frac{\mathrm{IQR}(iv)}{\mathrm{median}(iv)} \le 0{,}15
+    \label{eq:ppg-iqr}
+  \end{equation}
+  thì tính $\mathrm{BPM} = 60 \times 64 / \mathrm{median}(iv)$ và chỉ nhận kết quả trong đoạn $[40, 180]$~BPM. Quy tắc lọc này trên phiên đo ngày 28/10/2026 giảm tỷ lệ số giây lệch trên 5~BPM so với H303 từ 13\% xuống còn 3\% trong khi vẫn giữ lại 83\% số giây đo.
+\end{enumerate}
+
+\section{GIAO THỨC BLUETOOTH LOW ENERGY (BLE) VÀ ĐẶC TẢ CẢM BIẾN}
+
+\subsection{Nguyên lý GAP, GATT và cơ chế Notification}
+
+Bluetooth Low Energy (BLE) \cite{btcore} hoạt động trên băng tần 2,4~GHz ISM, chia thành 40 kênh rộng 2~MHz: 3 kênh quảng bá (\textit{Advertising}: 37, 38, 39) đặt né các kênh Wi-Fi phổ biến (1, 6, 11) và 37 kênh dữ liệu nhảy tần thích ứng (AFH). Nhờ chu kỳ ngủ--thức ngắn và gói tin nhỏ, BLE đạt mức tiêu thụ năng lượng rất thấp (pin CR2032 của H303 vận hành xấp xỉ 1.000 giờ).
+
+Ở tầng \textbf{GAP}, ba thiết bị đeo đóng vai trò \textit{Peripheral} phát gói quảng bá, còn Raspberry Pi 4 đóng vai trò \textit{Central} quét và kết nối. Ở tầng \textbf{GATT}, dữ liệu tổ chức theo cây \textit{Service} $\rightarrow$ \textit{Characteristic} $\rightarrow$ \textit{Descriptor}. Khi thư viện \code{bleak} gọi \code{start\_notify()}, phía Central ghi giá trị \code{0x0001} vào bộ mô tả \textbf{CCCD (\code{0x2902})} để kích hoạt chế độ \textit{Notification}: cảm biến chủ động đẩy gói tin khi có mẫu mới mà không cần hỏi liên tục (\textit{polling}), phù hợp cho luồng tốc độ cao như EEG 256~Hz. Cả ba thiết bị trong đề tài đều cho phép kết nối GATT trực tiếp và đăng ký Notification mà \textbf{không cần ghép đôi (Pairing)}.
+
+Trên Raspberry Pi 4, ngăn xếp BLE vận hành theo chuỗi: \code{gateway.py (asyncio + bleak)} $\rightarrow$ \code{D-Bus} $\rightarrow$ \code{bluetoothd (BlueZ)} $\rightarrow$ \code{HCI socket} $\rightarrow$ chip combo Wi-Fi/BT \code{BCM43455}. Vì BlueZ chỉ cho phép \textbf{một tác vụ quét} tại một thời điểm, mã nguồn phải tuần tự hóa bước quét bằng \code{scan\_lock} (\code{asyncio.Lock}); sau khi kết nối thành công, ba cảm biến truyền Notification song song hoàn toàn.
+
+\subsection{Đặc tả giao thức gói tin của ba thiết bị đeo}
+
+Bảng~\ref{tab:ble-protocols} tổng hợp đặc tả giao thức đã giải mã và triển khai trong thư mục \code{04\_Data/}.
+
+\begin{table}[H]
+  \caption{Tổng hợp đặc tả giao thức BLE của ba thiết bị đeo}
+  \label{tab:ble-protocols}
+  \begin{tabularx}{\textwidth}{@{}P{2.0cm}P{2.9cm}P{2.4cm}L@{}}
+    \toprule
+    \textbf{Thiết bị} & \textbf{Service / Char} & \textbf{Loại \& Tốc độ} & \textbf{Cấu trúc gói tin và kiểm tra lỗi} \\
+    \midrule
+    Magene H303 & Chuẩn \code{0x180D} / \code{0x2A37} & Chuẩn SIG; $\sim$2~Hz & Byte~0 là \code{flags} (bit~0 chọn \code{u8/u16} HR; bit~4 báo có R--R đơn vị $1/1024$~s quy đổi $\mathrm{round}(raw\cdot 1000/1024)$~ms) \\
+    \addlinespace[2pt]
+    Yuwell YX110 & Riêng \code{0xFFE0} / \code{0xFFE4} & Dịch ngược APK; $\sim$1~Hz & Cố định 10 byte: \code{0xFE}, \code{0x0A}, mã \code{0x55}, \code{u16 BE} mạch, \code{u8} \spo{} ($\le 100$), \code{PI}$\times 1000$ (luôn 6000 -- loại bỏ), counter, checksum \code{sum[0:9] \& 0xFF}. Tránh đăng ký \code{0xFFF3} \\
+    \addlinespace[2pt]
+    Muse 2 & Riêng \code{0xFE8D} / \code{273e00xx-...} & Cộng đồng; EEG 256~Hz, PPG 64~Hz, IMU 52~Hz & Gửi lệnh khởi động qua \code{0x0001}: \code{h} $\rightarrow$ \code{p50} $\rightarrow$ \code{s} $\rightarrow$ \code{d} (cách 0,2~s). Gói EEG 20 byte (\code{u16} idx + 12 mẫu 12-bit BE: $(s-2048)\times 0{,}48828125~\mu$V) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Cụ thể đối với Muse 2, ngoài bốn kênh EEG (\code{0x0003}--\code{0x0006}), hệ thống còn giải mã ba kênh PPG (\code{0x000F}--\code{0x0011}, 6 mẫu \code{u24 BE}/gói), gia tốc kế (\code{0x000A}, $0{,}0000610352~g/\text{LSB}$), con quay hồi chuyển (\code{0x0009}, $0{,}0074768~^\circ/\text{s}/\text{LSB}$) và telemetry pin/nhiệt độ (\code{0x000B}, $\sim$0,1~Hz). Lựa chọn \code{bleak} thuần Python kết hợp bộ giải mã tự viết giúp loại bỏ hoàn toàn bước biên dịch C++ của SDK ngoài trên ARM64 và bảo toàn nguyên vẹn dữ liệu thô để kiểm chứng lại.
+
+\section{PHÁT HIỆN BẤT THƯỜNG, TRỢ LÝ GIỌNG NÓI VÀ HỢP ĐỒNG DỮ LIỆU}
+
+\subsection{Phương pháp phát hiện bất thường được sử dụng}
+
+Hệ thống phát hiện bất thường trên chuỗi \spo{} và nhịp mạch/nhịp tim (H303 + YX110) theo hai tầng:
+\begin{itemize}
+  \item \textbf{Tầng 1, luôn chạy (\textit{Clinical-Thresholds + Jump-Guard}):} áp dụng ngưỡng sinh lý cố định và kiểm tra bước nhảy tức thời giữa hai mẫu liên tiếp, theo Bảng~\ref{tab:thresholds}.
+  \item \textbf{Tầng 2, tùy chọn và mặc định tắt (\textit{Amazon Chronos-Bolt-Tiny}) \cite{chronos2024}:} dự báo phân vị một bước tới ($q_{10}, q_{50}, q_{90}$) dựa trên ngữ cảnh tối đa 30 mẫu trước đó và gắn cờ nếu giá trị thật $y$ nằm ngoài khoảng $[q_{10}, q_{90}]$ kèm biên lệch tối thiểu ($|y - q_{50}| \ge 8$~BPM cho mạch hoặc $\ge 2{,}5\%$ cho \spo). Nghiên cứu \cite{oneliners2026} lưu ý rằng mô hình nền tảng chuỗi thời gian thường chỉ ngang baseline đơn giản trên nhiều bài toán phát hiện bất thường, do đó tầng này chỉ bổ sung cho ngưỡng lâm sàng chứ không thay thế.
+\end{itemize}
+
+\begin{table}[htbp]
+  \caption{Ngưỡng đánh giá đang dùng trong hệ thống}
+  \label{tab:thresholds}
+  \begin{tabularx}{\textwidth}{@{}P{2.4cm}P{4.6cm}L@{}}
+    \toprule
+    \textbf{Tín hiệu} & \textbf{Ngưỡng gắn cờ} & \textbf{Cơ sở} \\
+    \midrule
+    \spo & $< 95\%$; nặng $< 90\%$ & Tài liệu đo \spo{} của WHO \cite{who2011} \\
+    \addlinespace[2pt]
+    \spo & thay đổi $\ge 4\%$ giữa hai mẫu & Do đề tài tự chọn \\
+    \addlinespace[2pt]
+    Mạch nhanh & $> 100$~BPM & Nhịp nhanh khi nghỉ ở người lớn \cite{aha_tachy} \\
+    \addlinespace[2pt]
+    Mạch chậm & $< 50$~BPM & Định nghĩa nhịp chậm xoang trong hướng dẫn ACC/AHA/HRS 2018 \cite{kusumoto2019} \\
+    \addlinespace[2pt]
+    Mạch & thay đổi $\ge 25$~BPM giữa hai mẫu; phiên có \code{HR = 0} là lỗi & Do đề tài tự chọn \\
+    \addlinespace[2pt]
+    EEG & Không có ngưỡng đánh giá; 150~$\mu$V chỉ để loại nhiễu & So với mức thường của chính người dùng \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Các ngưỡng mạch và \spo{} áp dụng cho người lớn lúc nghỉ, chỉ dùng để gắn cờ tham khảo, không phải chẩn đoán. Hệ thống hiện áp cùng một ngưỡng cho mọi loại phiên, nên phiên \code{workout} có thể bị gắn cờ mạch nhanh dù là phản ứng bình thường. Đề tài không đặt ngưỡng cho EEG vì giá trị các dải sóng khác nhau giữa người với người và dữ liệu thu được (một người cho mỗi thí nghiệm) không đủ để xác định ngưỡng.
+
+\subsection{Kiến trúc trợ lý giọng nói STT -- LLM -- TTS trên hai pipeline}
+
+Cả hai pipeline dùng chung một kiến trúc trợ lý: mô hình mã nguồn mở tự chạy trên máy của hệ thống (không phụ thuộc hạn ngạch API bên ngoài), gồm ba khối nối tiếp:
+\begin{itemize}
+  \item \textbf{STT (\code{faster-whisper}):} suy luận lượng tử hóa \code{int8} trên CPU bằng CTranslate2; bổ sung gợi ý từ chuyên ngành (\code{initial\_prompt}) để nhận dạng thuật ngữ \textit{SpO2, nhịp tim, EEG} và giải mã tham lam (\code{beam\_size = 1}) để giảm thời gian tính toán.
+  \item \textbf{LLM (\code{Ollama + Qwen2.5}):} nhận dữ liệu sinh lý thông qua \textit{system prompt} dạng liệt kê tường minh từng sự thật (\textbf{Prompt B}) thay vì chỉ dặn quy tắc chung, giúp mô hình cỡ nhỏ tuân thủ số liệu thực tế và hạn chế tối đa hiện tượng bịa số (\textit{hallucination}). Tham số \code{OLLAMA\_KEEP\_ALIVE=-1} giữ mô hình thường trực trong RAM để tránh độ trễ nạp lại.
+  \item \textbf{TTS (\code{Piper ONNX}):} tổng hợp giọng nói ngoại tuyến siêu nhẹ qua ONNX Runtime với hai gói giọng \code{vi\_VN-vais1000-medium} (tiếng Việt) và \code{en\_US-amy-medium} (tiếng Anh).
+\end{itemize}
+
+Hai pipeline khác nhau ở nơi chạy và cỡ mô hình (Bảng~\ref{tab:voice-pipelines}): Pi~4 ưu tiên tiết kiệm RAM và chạy độc lập, còn EC2 dùng mô hình lớn hơn và truy cập được qua Internet.
+
+\begin{table}[htbp]
+  \caption{Cấu hình trợ lý giọng nói trên hai pipeline}
+  \label{tab:voice-pipelines}
+  \begin{tabularx}{\textwidth}{@{}P{2.6cm}LL@{}}
+    \toprule
+    \textbf{Thành phần} & \textbf{Pipeline chính: Raspberry Pi 4} & \textbf{Pipeline mở rộng: AWS EC2} \\
+    \midrule
+    Phần cứng & Cortex-A72, 4~GB RAM & \code{m7i-flex.large}, 2~vCPU \\
+    \addlinespace[2pt]
+    Triển khai & \code{pi\_server.py}, dịch vụ \code{systemd} & Docker Compose, Tailscale Funnel \\
+    \addlinespace[2pt]
+    STT & \code{faster-whisper tiny} & \code{distil-small.en} (tiếng Anh), \code{small} (tiếng Việt) \\
+    \addlinespace[2pt]
+    LLM & \code{qwen2.5:0.5b} & \code{qwen2.5:1.5b} \\
+    \addlinespace[2pt]
+    TTS & Piper & Piper \\
+    \addlinespace[2pt]
+    Internet & Không bắt buộc & Bắt buộc \\
+    \addlinespace[2pt]
+    Độ trễ mỗi lượt & Khoảng 6--11~s (ước tính, chưa đo) & Trung vị 4,34~s (đã đo) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Luồng xử lý một lượt hỏi đáp được tóm tắt ở Hình~\ref{fig:voice-flow}.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=7mm]
+    \node[bcdev, text width=22mm] (mic) {Micro\\(PCM16, VAD)};
+    \node[bcbox, right=of mic, text width=24mm] (stt) {STT\\faster-whisper};
+    \node[bcmain, right=of stt, text width=24mm] (llm) {LLM\\Ollama + Qwen2.5};
+    \node[bcbox, right=of llm, text width=18mm] (tts) {TTS\\Piper};
+    \node[bcdev, right=of tts, text width=16mm] (spk) {Loa};
+    \node[bcbox, above=8mm of llm, text width=36mm] (ctx) {System prompt kèm\\số liệu sinh lý};
+    \node[bcbox, below=8mm of stt, text width=24mm] (txt) {Câu hỏi\\gõ bằng chữ};
+    \draw[bcarr] (mic) -- (stt);
+    \draw[bcarr] (stt) -- (llm);
+    \draw[bcarr] (llm) -- (tts);
+    \draw[bcarr] (tts) -- (spk);
+    \draw[bcarr] (ctx) -- (llm);
+    \draw[bcarr] (txt) -| (llm);
+  \end{tikzpicture}}
+  \caption{Luồng xử lý của trợ lý giọng nói và văn bản.}
+  \label{fig:voice-flow}
+\end{figure}
+
+Các nghiên cứu gần đây như Health-LLM \cite{healthllm2024} và PH-LLM \cite{phllm2024} chỉ ra tiềm năng của LLM trong tổng hợp báo cáo sức khỏe, nhưng cũng nhấn mạnh rủi ro suy luận sai số liệu đối với mô hình nhỏ. Vì vậy, đề tài áp dụng hướng \textbf{báo cáo lai (Hybrid)}: thuật toán xác định bằng Python tính và hiển thị toàn bộ bảng số liệu cùng danh sách sự kiện bất thường (0\% bịa số), còn LLM chỉ đảm nhận viết đoạn nhận xét ngắn.
+
+\subsection{Hợp đồng dữ liệu JSON Schema và hàng đợi ngoại tuyến}
+
+Năm tập tin JSON Schema trong thư mục \fpath{04_Data/schemas/} đóng vai trò hợp đồng dữ liệu thống nhất cho cả hai pipeline: \fpath{active_session_schema.json}, \fpath{spot_measurement_schema.json}, \fpath{daily_vitals_schema.json}, \fpath{user_profile_schema.json} và \fpath{assistant_alerts_schema.json}. Ba schema đầu tiên được sao chép sang \fpath{03_Code/02_aws-services/src/} để AWS Lambda kiểm tra dữ liệu đầu vào; quy trình CI (\fpath{03_Code/validate_schemas.py}) kiểm chứng sự trùng khớp chính xác từng byte giữa hai bản.
+
+Ở thiết bị biên, mọi phiên đo và số đo \spo{} được ghi vào cơ sở dữ liệu SQLite \code{queue.db} với khóa duy nhất có dạng \code{kind:source:ts}. Cơ chế này bảo đảm tính \textit{lũy đẳng (idempotent)}: khi thiết bị mất mạng và gửi bù sau đó, dữ liệu không bị ghi trùng hoặc thất lạc.
+
+% =====================================================================
+\chuong{Thiết kế và triển khai hệ thống}
+% =====================================================================
+
+\section{KIẾN TRÚC TỔNG THỂ HAI PIPELINE}
+
+Để đáp ứng đồng thời hai yêu cầu -- (1) \textbf{vận hành độc lập, bảo mật cục bộ, không phụ thuộc đám mây} và (2) \textbf{lưu trữ tập trung dài hạn, truy cập từ xa với trợ lý AI mạnh hơn} -- hệ thống được thiết kế theo mô hình \textbf{hai pipeline dùng chung lõi}:
+\begin{itemize}
+  \item \textbf{Thành phần dùng chung:} lớp thu nhận BLE (\fpath{04_Data/gateway/}), bộ 5 JSON Schema (\fpath{04_Data/schemas/}) và giao diện Web Dashboard (\fpath{03_Code/03_web-app/}).
+  \item \textbf{Pipeline chính -- All-in-One trên Raspberry Pi 4 (\fpath{03_Code/05_pi-edge/}):} đặt toàn bộ máy chủ API, phân tích sức khỏe, Web Dashboard và trợ lý giọng nói/văn bản cục bộ trực tiếp trên Pi 4. Chế độ này vận hành ngay cả khi ngắt kết nối AWS/Internet (đặt \code{SYNC\_TO\_AWS=0}).
+  \item \textbf{Pipeline mở rộng -- Cloud AWS và EC2 (\fpath{03_Code/02_aws-services/}, \fpath{03_Code/01_audio-agent/}):} sử dụng Pi 4 như cổng biên đồng bộ lên AWS Serverless (API Gateway, Lambda, DynamoDB, S3); giao diện tĩnh đặt trên GitHub Pages và trợ lý giọng nói đặt trên EC2.
+\end{itemize}
+
+Trên giao diện Web Dashboard, người dùng có thể chuyển đổi linh hoạt giữa hai chế độ thông qua tệp \code{config.js} tĩnh (trên GitHub Pages) hoặc \code{/config.js} sinh động (từ \code{pi\_server.py} với cờ \code{EDGE\_MODE='pi4'}). Bảng~\ref{tab:two-pipelines} tóm tắt sự phân vai giữa hai pipeline.
+
+\begin{table}[H]
+  \caption{So sánh cấu trúc kỹ thuật giữa pipeline chính (All-in-One Pi 4) và pipeline mở rộng (Cloud AWS)}
+  \label{tab:two-pipelines}
+  \begin{tabularx}{\textwidth}{@{}P{2.5cm}LL@{}}
+    \toprule
+    \textbf{Thành phần} & \textbf{Pipeline chính: All-in-One Pi 4} & \textbf{Pipeline mở rộng: Cloud AWS + EC2} \\
+    \midrule
+    Thu nhận BLE & \code{gateway.py --control} (bật/tắt từ web, tự cuộn phiên 5 phút) & \code{gateway.py} (chạy theo phiên hoặc daemon) + \code{upload.py} (cron 1 phút) \\
+    \addlinespace[2pt]
+    Lưu trữ dữ liệu & SQLite cục bộ (\code{queue.db}) và file thô JSONL trên thẻ nhớ Pi & DynamoDB (3 bảng) + S3 \code{RawDataBucket} (\code{.jsonl.gz}, AES-256) \\
+    \addlinespace[2pt]
+    API \& Backend & FastAPI cục bộ \code{pi\_server.py} (cổng 8000, đọc trực tiếp \code{queue.db}) & AWS SAM: API Gateway + 3 Lambda (\code{sessions}, \code{measurements}, \code{daily}) \\
+    \addlinespace[2pt]
+    Phân tích \& Điểm phiên & Tích hợp sẵn \code{health\_analyzer.py} (\code{/api/analysis}, tự tính \code{overall\_score}) & Thực nghiệm ngoại tuyến tại \code{03\_Code/04\_vitals-analysis/} \\
+    \addlinespace[2pt]
+    Trợ lý AI (VI/EN) & \code{faster-whisper tiny} + \code{qwen2.5:0.5b} + \code{Piper} (giọng nói + chat văn bản) & EC2 Docker: \code{distil-small.en} (\code{small} cho VI) + \code{qwen2.5:1.5b} + \code{Piper} \\
+    \addlinespace[2pt]
+    Truy cập \& HTTPS & Tailscale Serve HTTPS / LAN (\code{dras.taila9efcf.ts.net}) & GitHub Pages (công khai) + Tailscale Funnel tới EC2 \\
+    \addlinespace[2pt]
+    Phụ thuộc Internet & Không bắt buộc (offline hoàn toàn khi đặt \code{SYNC\_TO\_AWS=0}) & Bắt buộc Internet để đồng bộ, xem dữ liệu và dùng trợ lý EC2 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{LỚP THU NHẬN DỮ LIỆU BLE DÙNG CHUNG (GATEWAY)}
+
+\subsection{Thiết kế chương trình \code{gateway.py}}
+
+Lớp thu nhận dùng chung tại \fpath{04_Data/gateway/gateway.py} chạy trong \textbf{một tiến trình \code{asyncio} duy nhất}, tái sử dụng trực tiếp các bộ giải mã riêng trong \fpath{04_Data/muse2/decode.py}, \fpath{04_Data/magene_h303/dashboard_server.py} và \fpath{04_Data/yuwell_yx110/dashboard_server.py} (nạp theo đường dẫn file để tránh xung đột tên module). Các cơ chế kỹ thuật chính gồm:
+\begin{itemize}
+  \item \textbf{Kết nối đồng thời và tự phục hồi:} dùng \code{scan\_lock} tuần tự hóa bước quét BlueZ; mỗi thiết bị chạy trong vòng lặp độc lập, tự đợi 2~s rồi quét lại khi mất kết nối (xử lý tự nhiên hành vi tự tắt sau ~8~s của YX110).
+  \item \textbf{Ghi dữ liệu thô và đặc trưng biên:} lưu mọi gói thô ra \code{sessions/<id>.jsonl} (ước tính $\sim$75~MB/giờ nếu đeo đủ ba cảm biến); mỗi giây tính 72 đặc trưng EEG, nhịp tim (H303, PPG dự phòng) và \spo{} rồi ghi vào \code{queue.db}.
+  \item \textbf{Bảo vệ toàn vẹn phiên đo:} hàm \code{save\_summary()} chỉ bỏ qua phiên không có cả nhịp tim, \spo{} lẫn EEG; các hàm ghi thô và ghi đặc trưng kiểm tra điều kiện \code{raw\_file is None or raw\_file.closed} để tránh phát sinh traceback khi thiết bị vẫn gửi gói trong lúc ngắt kết nối. Phiên bản mới nhất cũng ghi nhận đầy đủ cả ba thiết bị kết nối trong trường \code{devices} của mỗi bản tóm tắt phiên.
+  \item \textbf{Chế độ điều khiển động và tự cuộn phiên:} hỗ trợ cờ \code{--control} nhận lệnh dạng chữ (ví dụ \code{connect h303}, \code{stop}) qua \code{stdin} từ \code{pi\_server.py} để bật/tắt riêng từng cảm biến theo thời gian thực, cùng cờ \code{--roll-minutes} (mặc định 5 phút) để tự động lưu phiên định kỳ trong các đợt theo dõi dài.
+\end{itemize}
+
+\subsection{Kiểm chứng thu nhận đồng thời và chất lượng tín hiệu sinh lý}
+
+\subsubsection{Đo độ ổn định đồng thời ba thiết bị trên Raspberry Pi 4}
+
+Trên Raspberry Pi 4, Wi-Fi và Bluetooth dùng chung chip combo \code{BCM43455}. Để xác định có cần mua thêm USB Bluetooth dongle hay không, hệ thống được đo liên tục 10 phút với cả ba cảm biến kết nối đồng thời khi Wi-Fi đang bật và đối chứng với PC Ubuntu (Bảng~\ref{tab:ble-concurrent}). Riêng Muse 2 trước đó đã được đo 140~s độc lập cho tốc độ mẫu khớp thông số và \textbf{không mất gói nào}.
+
+\begin{table}[H]
+  \caption{Kết quả kiểm chứng chạy đồng thời ba thiết bị BLE trong 10 phút}
+  \label{tab:ble-concurrent}
+  \begin{tabularx}{\textwidth}{@{}Lcc@{}}
+    \toprule
+    \textbf{Chỉ số kiểm tra (10 phút)} & \textbf{PC Ubuntu (đối chứng)} & \textbf{Pi 4 (Wi-Fi bật)} \\
+    \midrule
+    Muse 2: số lần rớt kết nối & 1 & \textbf{0} \\
+    Muse 2: khoảng ngừng nhận gói dài nhất & 9,4~s & \textbf{0,2~s} \\
+    Magene H303: số lần rớt kết nối & 0 & \textbf{0} \\
+    Ping tới Pi trong suốt thời gian đo & -- & 0\% mất gói \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Kết quả khẳng định chip combo Wi-Fi/BLE tích hợp của Raspberry Pi 4 vận hành ổn định hơn cả bộ thu của PC đối chứng, đủ đáp ứng ba thiết bị đồng thời mà không cần USB Bluetooth mở rộng.
+
+\subsubsection{Kiểm chứng tín hiệu EEG và so sánh nhịp tim ba thiết bị}
+
+Quy trình thực nghiệm diễn ra như sau: người dùng nghỉ 1 phút, sau đó mở mắt và nhắm mắt luân phiên (mỗi đoạn 2 phút, lặp lại 2 lần). Hình~\ref{fig:alpha-psd} biểu diễn phổ công suất tương đối của bốn kênh EEG Muse 2, trong khi Bảng~\ref{tab:alpha-ratio} định lượng tỷ lệ công suất dải Alpha (8--12~Hz) khi nhắm mắt so với khi mở mắt.
+
+\begin{table}[H]
+  \caption{Tỷ lệ công suất sóng Alpha (8--12~Hz) khi nhắm mắt so với khi mở mắt}
+  \label{tab:alpha-ratio}
+  \begin{tabular}{@{}cccc@{}}
+    \toprule
+    \textbf{TP9 (sau tai trái)} & \textbf{AF7 (trán trái)} & \textbf{AF8 (trán phải)} & \textbf{TP10 (sau tai phải)} \\
+    \midrule
+    \textbf{3,17} & 0,79 & 0,90 & \textbf{2,47} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \chenhinh[0.95\textwidth]{../01_Report_Week45/figures/alpha-psd.pdf}{Phổ công suất tương đối 4 kênh EEG Muse 2 (mở mắt vs nhắm mắt)}
+  \caption{Phổ công suất tương đối (chia cho tổng công suất 1--40~Hz) của 4 kênh EEG Muse 2 khi mở mắt và nhắm mắt (vùng tô xám là dải Alpha 8--12~Hz).}
+  \label{fig:alpha-psd}
+\end{figure}
+
+Tỷ lệ trên được tính từ công suất Alpha tương đối (8--12~Hz chia cho 1--40~Hz, Welch PSD cửa sổ 4~s) của từng pha, bỏ 10~s đầu sau mỗi lần chuyển pha, rồi lấy trung bình hai pha cùng loại. Đỉnh Alpha quanh 11~Hz tăng mạnh rõ rệt chỉ ở hai kênh sau tai (\code{TP9}: 3,17$\times$; \code{TP10}: 2,47$\times$) và không tăng ở hai kênh trán (\code{AF7}, \code{AF8}), hoàn toàn phù hợp với phân bố sinh lý học vùng chẩm sau (\textit{hiệu ứng Berger}).
+
+Cùng phiên đo ngày 28/10/2026, nhịp tim trung bình của ba thiết bị qua từng giai đoạn được trình bày ở Bảng~\ref{tab:hr-compare} và Hình~\ref{fig:hr-compare}. H303 và YX110 bám sát nhau với độ lệch dưới 0,3~BPM, trong khi PPG của Muse 2 xuất hiện đoạn lệch hơn 20~BPM (mở mắt 1), qua đó củng cố quy tắc chọn \code{magene\_h303} làm nguồn nhịp tim chính.
+
+\begin{table}[H]
+  \caption{So sánh nhịp tim trung bình (BPM) của ba thiết bị theo giai đoạn đo}
+  \label{tab:hr-compare}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    \textbf{Giai đoạn} & \textbf{Muse 2 PPG} & \textbf{Magene H303} & \textbf{Yuwell YX110} \\
+    \midrule
+    Mở mắt 1 & 54,9 & 71,8 & 71,9 \\
+    Nhắm mắt 1 & 71,1 & 71,9 & 71,6 \\
+    Mở mắt 2 & 68,6 & 69,3 & 69,6 \\
+    Nhắm mắt 2 & 72,5 & 72,8 & 73,0 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \chenhinh[0.95\textwidth]{../01_Report_Week45/figures/nhip-tim.pdf}{Nhịp tim theo thời gian của ba thiết bị (phiên 28/10/2026)}
+  \caption{Nhịp tim theo thời gian của Muse 2 PPG (cửa sổ 20~s), Magene H303 và Yuwell YX110 trong phiên đo ngày 28/10/2026.}
+  \label{fig:hr-compare}
+\end{figure}
+
+Thử nghiệm chạy \code{gateway.py} hoàn chỉnh trong 10 phút trên Pi 4 ghi nhận cả ba thiết bị không rớt kết nối lần nào, thu đủ 546 dòng đặc trưng EEG (72 đặc trưng/dòng, không lỗi NaN/Inf), 518 dòng nhịp tim H303 (70,7--81,7~BPM), độ lệch trung vị của PPG sau lọc so với H303 còn 1,7~BPM và 594 dòng \spo{} từ YX110 (96--100\%).
+
+\subsubsection{So sánh đặc trưng EEG giữa lúc nghỉ và lúc tính nhẩm}
+
+Thí nghiệm này kiểm tra các đặc trưng EEG của hệ thống có thay đổi giữa lúc nghỉ và lúc tải nhận thức hay không. Ngày 24/12/2026, một người tình nguyện đeo Muse 2, sau 60~s chuẩn bị thì luân phiên \textbf{nghỉ} (mở mắt nhìn một điểm) và \textbf{tính nhẩm} (trừ 7 liên tiếp, không nói, mở mắt), mỗi pha 120~s, lặp 3 lượt. Chương trình \fpath{04_Data/muse2/record_rest_math.py} ghi gói BLE thô kèm mốc pha.
+
+Dữ liệu được xử lý bằng \fpath{04_Data/muse2/analyze_rest_math.py}: bỏ 10~s đầu mỗi pha, chia cửa sổ 4~s không chồng lấp, trích đặc trưng bằng đúng hàm \code{eeg\_features()} của gateway, loại cửa sổ của kênh có biên độ lệch quá 150~$\mu$V khỏi trung vị (21,1\% số cửa sổ bị loại). Kết quả được trình bày ở Bảng~\ref{tab:rest-math} và Hình~\ref{fig:rest-math}.
+
+\begin{table}[H]
+  \caption{Đặc trưng EEG khi nghỉ và khi tính nhẩm (trung bình 3 lượt)}
+  \label{tab:rest-math}
+  \begin{tabularx}{\textwidth}{@{}P{3.0cm}LccP{2.6cm}@{}}
+    \toprule
+    \textbf{Chỉ số} & \textbf{Vùng} & \textbf{Nghỉ} & \textbf{Tính nhẩm} & \textbf{Số lượt tăng} \\
+    \midrule
+    $\theta/\alpha$ & Sau tai (\code{TP9, TP10}) & 3,03 & 5,58 & 3/3 \\
+    $\theta/\alpha$ & Trán (\code{AF7, AF8}) & 2,28 & 2,97 & 2/3 \\
+    $\beta/(\alpha+\theta)$ & Sau tai (\code{TP9, TP10}) & 0,50 & 0,28 & 0/3 \\
+    $\beta/(\alpha+\theta)$ & Trán (\code{AF7, AF8}) & 0,72 & 0,80 & 2/3 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \chenhinh[0.75\textwidth]{figures/eeg-tinh-nham.png}{Nghỉ so với tính nhẩm theo từng lượt}
+  \caption{$\beta/(\alpha+\theta)$ và $\theta/\alpha$ của từng lượt nghỉ và tính nhẩm.}
+  \label{fig:rest-math}
+\end{figure}
+
+Nhận xét:
+\begin{itemize}
+  \item Ở vùng sau tai, $\theta/\alpha$ khi tính nhẩm cao hơn khi nghỉ ở cả 3 lượt, do Theta tăng đồng thời Alpha giảm.
+  \item $\beta/(\alpha+\theta)$ vùng sau tai lại giảm ở cả 3 lượt, ngược với giả định của công thức $S_{\text{eeg}}$ cho phiên \code{focus}; vùng trán thay đổi nhỏ và không nhất quán. Vì vậy công thức này chưa được dữ liệu ủng hộ.
+  \item Lượt nghỉ đầu tiên chỉ giữ được 12/54 cửa sổ ở vùng sau tai, có thể do điện cực chưa tiếp xúc ổn định; hai lượt sau cho cùng xu hướng.
+\end{itemize}
+
+Giới hạn: một người, một buổi đo, thứ tự pha cố định và không kiểm định thống kê nên kết quả chỉ mang tính sơ bộ.
+
+\section{PIPELINE CHÍNH: HỆ THỐNG ALL-IN-ONE TRÊN RASPBERRY PI 4}
+
+\subsection{Kiến trúc và thiết kế máy chủ biên \code{pi\_server.py}}
+
+Pipeline chính tại \code{03\_Code/05\_pi-edge/} đóng gói toàn bộ hệ thống trong một dịch vụ \code{systemd} duy nhất (\code{pi-edge.service}) chạy trên \textbf{Raspberry Pi 4 (4~GB RAM, ARM64)}, không phụ thuộc AWS hay EC2 (Hình~\ref{fig:pi-edge-arch}).
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=4mm and 7mm]
+    \node[bcdev, minimum width=24mm] (muse) {Muse 2\\(EEG, PPG)};
+    \node[bcdev, below=4mm of muse, minimum width=24mm] (h303) {Magene H303\\(ECG, R--R)};
+    \node[bcdev, below=4mm of h303, minimum width=24mm] (yx) {Yuwell YX110\\(\spo, mạch)};
+
+    \node[bcbox, right=11mm of h303, yshift=11mm, text width=31mm] (gw) {\textbf{gateway.py}\\(\code{--control},\\cuộn phiên 5 phút)};
+    \node[bcbox, below=5mm of gw, text width=31mm, fill=yellow!15] (db) {\textbf{queue.db}\\(SQLite cục bộ)\\\code{sessions/*.jsonl}};
+    \node[bcopt, below=5mm of db, text width=31mm] (sync) {\code{SYNC\_TO\_AWS=0}:\\tắt đồng bộ AWS};
+
+    \node[bcmain, right=10mm of gw, yshift=2mm, text width=36mm] (api) {\textbf{Local Data API}\\\code{/sessions}, \code{/measurements}\\\code{/vitals/daily}, \code{/latest}};
+    \node[bcmain, below=4mm of api, text width=36mm] (ana) {\textbf{health\_analyzer.py}\\Tier 1: Thresholds + Score\\Tier 2: Chronos (tùy chọn)};
+    \node[bcmain, below=4mm of ana, text width=36mm] (voice) {\textbf{Voice \& Chat cục bộ}\\Whisper \code{tiny} $\rightarrow$ Qwen \code{0.5b}\\$\rightarrow$ Piper (\code{vi/en})};
+
+    \node[bcbox, right=9mm of ana, text width=27mm, fill=green!8, draw=green!45!black] (ui) {\textbf{Web Dashboard}\\VI/EN, Sáng/Tối\\Tailscale HTTPS\\/ LAN :8000};
+
+    \node[bcgrp, fit=(gw)(db)(sync)(api)(ana)(voice), label=above:{\footnotesize\bfseries Raspberry Pi 4 Model B -- All-in-One (\code{pi\_server.py :8000})}] (pibox) {};
+
+    \draw[bcarr] (muse.east) -- (gw.west);
+    \draw[bcarr] (h303.east) -- (gw.west);
+    \draw[bcarr] (yx.east) -- (gw.west);
+    \draw[bcarr] (gw) -- (db);
+    \draw[bcarr, dashed] (db) -- (sync);
+    \draw[bcarr] (db.east) -| ([xshift=-4.5mm]api.west) -- (api.west);
+    \draw[bcarr] (db.east) -| ([xshift=-4.5mm]ana.west) -- (ana.west);
+    \draw[bcbi] (api.east) -- (ui.west);
+    \draw[bcbi] (ana.east) -- (ui.west);
+    \draw[bcbi] (voice.east) -- (ui.west);
+  \end{tikzpicture}}
+  \caption{Sơ đồ kiến trúc Pipeline chính All-in-One vận hành độc lập trên Raspberry Pi 4.}
+  \label{fig:pi-edge-arch}
+\end{figure}
+
+Máy chủ FastAPI \code{pi\_server.py} tích hợp ba bộ điều khiển nội bộ để người dùng quản trị toàn bộ thiết bị biên ngay trên giao diện trình duyệt mà không cần thao tác dòng lệnh SSH:
+\begin{itemize}
+  \item \textbf{\code{GatewayManager}:} quản lý tiến trình con \code{gateway.py --control} theo thời gian thực, phân tích log trạng thái từng cảm biến (\code{idle}, \code{scanning}, \code{connected}, \code{error}), hỗ trợ bật/tắt riêng từng thiết bị và tự động cuộn lưu phiên mỗi 5 phút.
+  \item \textbf{\code{VoiceController}:} cho phép bật hoặc tắt hẳn trợ lý giọng nói ngay trên dashboard; khi tắt, server giải phóng bộ nhớ của Whisper, Piper và yêu cầu dỡ mô hình Ollama khỏi RAM để nhường tài nguyên cho việc đo đạc liên tục.
+  \item \textbf{Khởi động lại an toàn (\code{/api/system/restart}):} chủ động lưu phiên BLE đang ghi (nếu có) trước khi phát tín hiệu \code{SIGTERM} để \code{systemd} (\code{Restart=always}) khởi động lại sạch dịch vụ.
+\end{itemize}
+
+Danh sách các API cục bộ do \code{pi\_server.py} cung cấp trên cổng \code{8000} được liệt kê ở Bảng~\ref{tab:pi-endpoints}.
+
+\begin{table}[htbp]
+  \caption{Các điểm cuối (endpoint) API cục bộ của \code{pi\_server.py}}
+  \label{tab:pi-endpoints}
+  \begin{tabularx}{\textwidth}{@{}P{5.4cm}L@{}}
+    \toprule
+    \textbf{Endpoint} & \textbf{Chức năng} \\
+    \midrule
+    \code{GET /config.js} & Sinh cấu hình \textit{same-origin} (\code{API\_URL=''}, \code{AGENT\_URL=''}, \code{EDGE\_MODE='pi4'}) \\
+    \code{GET /sessions?limit=N} & Đọc phiên từ \code{queue.db}, tự tính \code{overall\_score} nếu giá trị đang bằng 0 (kiểm tra lỗi \code{limit} trả 400) \\
+    \code{GET /measurements?limit=N} & Đọc các số đo \spo{} YX110 trực tiếp từ \code{queue.db} \\
+    \code{GET /vitals/daily?date=...} & Tổng hợp tức thì các chỉ số theo ngày giờ Việt Nam (UTC+7) \\
+    \code{GET /vitals/latest} & Trả nhịp tim và \spo{} mới nhất kèm nguồn và mốc thời gian \\
+    \code{GET/POST /api/analysis} & Chạy phát hiện bất thường, tính điểm và sinh nhận định song ngữ VI/EN (\code{llm=1}, \code{chronos=1} tùy chọn) \\
+    \code{GET /api/health} & Kiểm tra trạng thái DB, Voice Agent, Ollama, Chronos và Gateway BLE \\
+    \code{GET /api/devices} & Trạng thái kết nối trực tiếp và log gần nhất của Muse 2, H303, YX110 \\
+    \code{POST /api/devices/connect} & Kết nối một hoặc nhiều cảm biến theo \code{session\_type} và \code{roll\_minutes} \\
+    \code{POST /api/devices/disconnect} & Ngắt một cảm biến hoặc dừng toàn bộ và lưu phiên hiện tại \\
+    \code{POST /api/voice/toggle} & Bật/tắt trợ lý giọng nói cục bộ, giải phóng RAM khi tắt \\
+    \code{POST /api/system/restart} & Lưu phiên đang đo và khởi động lại \code{pi\_server.py} qua \code{systemd} \\
+    \code{GET /api/config}, \code{WS /ws} & Tương thích trực tiếp giao diện chat giọng nói và văn bản (trả 503 nếu tắt Voice) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Khi truy cập từ xa qua mạng riêng Tailscale, lệnh \code{sudo tailscale serve --bg 8000} cấp chứng chỉ HTTPS hợp lệ (bắt buộc để trình duyệt cho phép truy cập micro) mà không cần cấu hình Nginx/Caddy thủ công.
+
+\subsection{Mô-đun phân tích sức khỏe và tính điểm phiên (\code{health\_analyzer.py})}
+
+Nhằm phù hợp với giới hạn 4~GB RAM của Pi 4, mô-đun \code{health\_analyzer.py} được thiết kế theo cấu trúc hai tầng (\textit{two-tier}):
+\begin{itemize}
+  \item \textbf{Tier 1 (mặc định, thuần Python, $< 20$~MB RAM, thời gian chạy $\sim$5~ms, không cần PyTorch):} cài đặt bộ phát hiện \textit{Clinical-Thresholds + Jump-Guard} (phân biệt nhiễu thoáng qua $\le 2$ mẫu với sự kiện kéo dài $> 2$ mẫu, phát hiện phiên lỗi \code{HR = 0}), tính điểm \code{overall\_score} và sinh nhận định xác định song ngữ Việt -- Anh đảm bảo 0\% bịa số liệu.
+  \item \textbf{Tier 2 (tùy chọn, nạp lười khi bật \code{ENABLE\_CHRONOS=1}):} nạp thêm mô hình \code{amazon/chronos-bolt-tiny} (dự báo phân vị $q_{10}, q_{50}, q_{90}$ hợp nhất với Tier 1) và gọi Ollama cục bộ (\code{qwen2.5:0.5b}) để sinh đoạn tóm tắt ngắn chỉ dựa trên JSON sự thật đã kiểm chứng.
+\end{itemize}
+
+Điểm tổng hợp phiên \code{overall\_score} (thang 0--100) hiện thực hóa đồng thời hai phương án đã đề xuất:
+\begin{itemize}
+  \item \textbf{Phương án 1 (\textit{Vitals-only}):} tính từ nhịp tim H303 ($S_{\text{hr}}$), trung bình \spo{} YX110 ($S_{\text{spo2}} = 100 \cdot \mathrm{clamp}_{0,1}((\mathrm{SpO}_2 - 90)/8)$) và thời lượng phiên ($S_{\text{dur}}$). Với phiên \code{meditation}/\code{sleep}: $S_{\text{hr}} = 100 \cdot \mathrm{clamp}_{0,1}(1 - \max(0, \mathrm{HR}-68)/32)$, $S_{\text{dur}} = 100 \cdot \mathrm{clamp}_{0,1}(d/180)$ và tính theo công thức~(\ref{eq:score-vitals}):
+  \begin{equation}
+    \mathrm{score}_{\text{vitals}} = \mathrm{round}\!\left(0{,}50\,S_{\text{hr}} + 0{,}30\,S_{\text{spo2}} + 0{,}20\,S_{\text{dur}}\right)
+    \label{eq:score-vitals}
+  \end{equation}
+  Nếu không có dữ liệu \spo, trọng số được chuẩn hóa lại thành $0{,}70\,S_{\text{hr}} + 0{,}30\,S_{\text{dur}}$. Với \code{workout}, $S_{\text{hr}}$ chuyển sang chấm theo vùng nhịp tim mục tiêu 55--85\% $\mathrm{HR}_{\max}$ (107--166~BPM với tuổi 25) và không dùng EEG.
+  \item \textbf{Phương án 2 (\textit{Multisensor}):} bổ sung thành phần sóng não $S_{\text{eeg}}$ từ Muse 2 (với \code{meditation} dùng tỷ số $\alpha/(\alpha+\beta)/0{,}50$; với \code{focus} dùng $\beta/(\alpha+\theta)/1{,}20$; với \code{stress} dùng $\alpha/\beta$), áp trọng số $0{,}35\,S_{\text{hr}} + 0{,}20\,S_{\text{spo2}} + 0{,}15\,S_{\text{dur}} + 0{,}30\,S_{\text{eeg}}$. Khi thiếu EEG, điểm đa cảm biến bị đặt trần tối đa 90 điểm để phiên thiếu cảm biến không vượt điểm phiên đủ ba cảm biến.
+\end{itemize}
+
+Bảng~\ref{tab:score-eval} trình bày kết quả tính thử hai phương án trên bốn phiên đo thật hợp lệ (\code{meditation}) lưu trên AWS; phiên lỗi \code{20261117\_222419} (\code{HR = 0}) bị loại hoàn toàn khỏi chấm điểm.
+
+\begin{table}[H]
+  \caption{Kết quả tính thử \code{overall\_score} trên bốn phiên đo thật hợp lệ (\code{meditation})}
+  \label{tab:score-eval}
+  {\footnotesize
+  \begin{tabularx}{\textwidth}{@{}P{3.3cm}cccLcc@{}}
+    \toprule
+    \textbf{Mã phiên} & \textbf{T.lượng} & \textbf{HR (BPM)} & \textbf{\spo{} TB} & \textbf{EEG $\alpha/\beta$} & \textbf{PA 1} & \textbf{PA 2} \\
+    \midrule
+    \code{20261028\_222129} & 63~s & 71,0 & 99,1\% & 0,0449 / 0,0566 & 82 & 84 \\
+    \code{20261028\_222312} & 180~s & 73,7 & 98,4\% & 0,0837 / 0,1633 & 91 & 84 \\
+    \code{20261117\_222516} & 180~s & 66,4 & 98,8\% & 0,0824 / 0,1868 & 100 & 88 \\
+    \code{20261117\_223808} & 120~s & 63,7 & 98,6\% & \textit{(không đeo)} & 93 & 90* \\
+    \bottomrule
+  \end{tabularx}}
+  \par\vspace{4pt}
+  {\footnotesize\itshape *Ghi chú: \code{health\_analyzer.py} áp trần 90 điểm cho Phương án 2 khi thiếu EEG (trong tính toán thuần chuẩn hóa trọng số chưa áp trần, giá trị là 93).}
+\end{table}
+
+Điểm này phụ thuộc loại phiên do người dùng tự khai (\code{session\_type}), trong khi nút kết nối trên web luôn gán \code{meditation} và người dùng không muốn tự đánh giá trạng thái của mình. Vì vậy giao diện Web Dashboard \textbf{không còn hiển thị} \code{overall\_score} mà thay bằng so sánh với mức thường của chính người dùng; điểm vẫn được tính ở API cục bộ và được giữ trong báo cáo như một thử nghiệm.
+
+\subsection{Trợ lý giọng nói và chat văn bản cục bộ trên Pi 4}
+
+Để chạy mượt STT, LLM và TTS đồng thời trên bốn nhân Cortex-A72 với 4~GB RAM mà không tràn bộ nhớ swap, hàm \code{\_configure\_pi\_env()} trong \code{pi\_server.py} áp dụng các tinh chỉnh chuyên biệt cho thiết bị biên:
+\begin{itemize}
+  \item \textbf{STT (\code{faster-whisper tiny}, \code{int8}, \code{beam\_size=1}, 3 luồng):} tắt bộ lọc Silero VAD nội bộ (\fpath{WHISPER_VAD_FILTER=0}) do server đã chạy WebRTC VAD trước đó; bật \fpath{WHISPER_SINGLE_TEMP=1} (\fpath{temperature=0.0}) nhằm loại bỏ vòng lặp thử lại 6 mức nhiệt độ mặc định của Whisper trên CPU yếu; cắt giới hạn đoạn âm thanh tối đa 15~s và nới ngưỡng nhận dạng phù hợp cho tiếng Việt và mô hình \code{tiny} (\fpath{avg_logprob} $\ge -1{,}8$, \fpath{no_speech_prob} $\le 0{,}75$).
+  \item \textbf{LLM (\code{Ollama qwen2.5:0.5b}, lượng tử hóa Q4\_K\_M):} giữ thường trực trong RAM (\fpath{OLLAMA_KEEP_ALIVE=-1}), giới hạn độ dài sinh (\fpath{OLLAMA_NUM_PREDICT=96}), thu gọn cửa sổ ngữ cảnh (\fpath{OLLAMA_NUM_CTX=1024}), đặt \code{temperature=0.2} và chỉ giữ system prompt cùng 6 tin nhắn gần nhất (khoảng 3 lượt hỏi đáp).
+  \item \textbf{TTS (\code{Piper ONNX}):} chọn động theo ngôn ngữ WebSocket \fpath{/ws?lang=vi|en} (\fpath{vi_VN-vais1000-medium} hoặc \fpath{en_US-amy-medium}).
+  \item \textbf{Hỗ trợ đa phương thức (giọng nói + văn bản):} ngoài luồng âm thanh PCM16 16~kHz qua WebSocket (có phát hiện lượt nói VAD; chưa hỗ trợ ngắt lời, tiếng nói mới trong lúc trợ lý đang trả lời bị bỏ qua), ngăn kéo trợ lý bổ sung ô nhập văn bản gửi trực tiếp lên \code{/ws} để người dùng trao đổi nhanh trong môi trường ồn hoặc khi muốn tiết kiệm thời gian STT.
+\end{itemize}
+
+Bảng~\ref{tab:pi-ram-budget} tổng hợp ngân sách RAM và độ trễ ước tính theo từng thành phần của pipeline chính trên Raspberry Pi 4.
+
+\begin{table}[H]
+  \caption{Ngân sách RAM và độ trễ ước tính của pipeline All-in-One trên Pi 4 (4~GB RAM)}
+  \label{tab:pi-ram-budget}
+  \begin{tabularx}{\textwidth}{@{}Lrr@{}}
+    \toprule
+    \textbf{Thành phần} & \textbf{RAM ước tính} & \textbf{Độ trễ / lượt (Cortex-A72)} \\
+    \midrule
+    Raspberry Pi OS + BlueZ + \code{gateway.py} + \code{pi\_server.py} & 550--700~MB & Chạy nền \\
+    \code{health\_analyzer.py} (Tier 1, thuần Python) & $< 20$~MB & $\sim$5~ms \\
+    \code{faster-whisper} (\code{tiny}, \code{int8}, \code{beam=1}, 3 threads) & $\sim$200~MB & $\sim$2--4~s (ước tính) \\
+    \code{Ollama} + \code{qwen2.5:0.5b} (Q4\_K\_M, giữ trong RAM) & 650--800~MB & $\sim$3--6~s (ước tính) \\
+    \code{Piper TTS} (\code{vi\_VN-vais1000-medium} / \code{en\_US-amy-medium}) & $\sim$120~MB & $\sim$0,5--1,0~s (ước tính) \\
+    \midrule
+    \textbf{Tổng (cả STT + LLM + TTS + Health + Dashboard)} & \textbf{1,5--1,8~GB / 4~GB} & \textbf{$\sim$6--11~s (ước tính)} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Giao diện Web Dashboard hợp nhất}
+
+Giao diện người dùng tại \fpath{03_Code/03_web-app/} được viết bằng HTML/CSS/JS thuần (không cần bước build), phục vụ đồng nhất cho cả pipeline All-in-One Pi 4 lẫn GitHub Pages. Các đặc điểm thiết kế nổi bật gồm:
+\begin{itemize}
+  \item \textbf{Năm không gian làm việc:} \textit{Tổng quan} (chỉ số nhanh, trạng thái hệ thống và điều khiển cảm biến BLE trực tiếp trên Pi 4), \textit{ECG} (chi tiết nhịp tim từ Magene H303 và lịch sử phiên), \textit{EEG \& Giấc ngủ} (công suất các dải sóng $\delta, \theta, \alpha, \beta$ và ghi chú giới hạn giấc ngủ), \textit{Sinh hiệu} (\spo{} và nhịp mạch YX110 theo phiên đang chọn) và \textit{Cảnh báo} (kết quả bất thường và báo cáo).
+  \item \textbf{Xem theo từng phiên đo:} ba thẻ \textit{ECG}, \textit{EEG} và \textit{Sinh hiệu} dùng chung bộ chọn phiên, hiển thị kết quả của phiên được chọn thay vì số tổng hợp.
+  \item \textbf{So sánh với mức thường của người dùng:} nhịp tim, \spo{} và bốn dải EEG của phiên đang chọn được so với trung bình các phiên trước đó (cần ít nhất 2 giá trị, trong 10 phiên gần nhất được tải về). Giao diện chỉ nêu số và độ chênh, không kết luận trạng thái.
+  \item \textbf{Song ngữ và chủ đề giao diện:} hỗ trợ chuyển đổi tiếng Việt/tiếng Anh (mặc định tiếng Việt) đồng bộ sang system prompt và ngôn ngữ của trợ lý; hỗ trợ chế độ Sáng/Tối theo phong cách bảng điều khiển theo dõi lâm sàng.
+  \item \textbf{Minh bạch dữ liệu thực tế:} tự gắn nhãn \code{DEMO DATA} khi thiếu \code{API\_URL}, ẩn nút micro khi \code{/api/config} không phản hồi, ẩn HRV thành \code{--} do lỗi lặp R--R ở 2~Hz của H303 và loại bỏ hoàn toàn thẻ huyết áp.
+\end{itemize}
+
+Hình~\ref{fig:web-phien} minh họa bộ chọn phiên và dòng so sánh trên thẻ \textit{ECG}; Hình~\ref{fig:web-vitals} minh họa thẻ \textit{Sinh hiệu} ở chế độ dữ liệu thật và chế độ dữ liệu mẫu.
+
+\begin{figure}[H]
+  \centering
+  \chenhinh[0.9\textwidth]{figures/web-ecg-phien.png}{Thẻ ECG với bộ chọn phiên}
+  \caption{Thẻ ECG: chọn phiên đo và so sánh với mức thường của người dùng.}
+  \label{fig:web-phien}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \chenhinh[0.72\textwidth]{figures/web-vitals-that.png}{Thẻ Sinh hiệu với dữ liệu thật}
+  \\[-2pt]{\footnotesize\itshape (a) Dữ liệu thật từ API, theo phiên đang chọn}\par
+  \chenhinh[0.72\textwidth]{figures/web-vitals-demo.png}{Thẻ Sinh hiệu ở chế độ DEMO DATA}
+  \\[-2pt]{\footnotesize\itshape (b) Dữ liệu mẫu}
+  \caption{Web Dashboard ở chế độ dữ liệu thật và chế độ dữ liệu mẫu.}
+  \label{fig:web-vitals}
+\end{figure}
+
+\section{PIPELINE MỞ RỘNG: KIẾN TRÚC CLOUD AWS VÀ EC2}
+
+\subsection{Kiến trúc đồng bộ từ thiết bị biên lên AWS}
+
+Bên cạnh pipeline chính chạy độc lập trên Pi 4, hệ thống duy trì nguyên vẹn pipeline đám mây AWS (khu vực \code{ap-southeast-1}) để phục vụ sao lưu dài hạn, theo dõi từ xa khi không ở gần Pi và tận dụng năng lực tính toán lớn hơn trên EC2 (Hình~\ref{fig:aws-arch}).
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=6mm and 9mm]
+    \node[bcdev, text width=23mm] (sens) {Muse 2, H303\\YX110 (BLE)};
+    \node[bcbox, right=8mm of sens, text width=29mm] (pi) {\textbf{Pi 4 Gateway}\\\code{gateway.py} + \code{queue.db}\\\code{upload.py} (cron 1 ph)};
+
+    \node[bcmain, right=14mm of pi, yshift=10mm, text width=31mm] (apigw) {\textbf{API Gateway}\\POST: \code{x-api-key}\\GET: công khai};
+    \node[bcmain, below=6mm of apigw, text width=31mm] (s3) {\textbf{S3 RawDataBucket}\\Private, SSE-AES256\\\code{.jsonl.gz}};
+    \node[bcmain, right=9mm of apigw, text width=33mm] (ddb) {\textbf{Lambda + DynamoDB}\\\code{Sessions}, \code{DailyVitals}\\\code{SpotMeasurements}};
+
+    \node[bcgrp, fit=(apigw)(s3)(ddb), label=above:{\footnotesize\bfseries AWS Serverless (\code{ap-southeast-1})}] (awsbox) {};
+
+    \node[bcbox, below=14mm of s3, text width=35mm, fill=blue!6, draw=blue!50!black] (ec2) {\textbf{EC2 \code{m7i-flex.large}}\\Docker: \code{distil-small.en}\\+ \code{qwen2.5:1.5b} + \code{Piper}\\(Tailscale Funnel)};
+    \node[bcbox, right=11mm of ec2, text width=31mm, fill=green!8, draw=green!45!black] (web) {\textbf{Web Dashboard}\\GitHub Pages\\(luôn trực tuyến)};
+
+    \draw[bcarr] (sens) -- node[above, font=\scriptsize] {BLE} (pi);
+    \draw[bcarr] (pi.east) -- ++(5mm,0) |- node[above, pos=0.66, font=\scriptsize] {HTTPS} (apigw.west);
+    \draw[bcarr] (pi.east) -- ++(5mm,0) |- node[below, pos=0.66, font=\scriptsize] {PUT} (s3.west);
+    \draw[bcarr] (apigw) -- (ddb);
+    \draw[bcarr] (ddb.south) -- ++(0,-6mm) -| (web.north);
+    \draw[bcbi] (ec2.east) -- node[above, font=\scriptsize] {WSS} (web.west);
+  \end{tikzpicture}}
+  \caption{Sơ đồ kiến trúc Pipeline mở rộng trên nền tảng AWS Serverless và EC2.}
+  \label{fig:aws-arch}
+\end{figure}
+
+Tác vụ \code{04\_Data/gateway/upload.py} được lập lịch chạy mỗi phút qua \code{cron} (tắt khi đặt \code{SYNC\_TO\_AWS=0}) với ba nguyên tắc chịu lỗi:
+\begin{enumerate}
+  \item \textbf{Đẩy bản tóm tắt và lô \spo:} gửi từng phiên chưa tải (\code{sent=0}) tới \code{POST /sessions} và tối đa 100 mẫu \spo/lô tới \code{POST /measurements} (bỏ trường \code{PI} cố định 6,0 của YX110). Lỗi máy khách \code{400--499} (trừ \code{401, 403, 429}) được đánh \code{sent=-1} để không lặp vô hạn mỗi phút.
+  \item \textbf{Tải dữ liệu thô an toàn lên S3:} nén \code{<id>.jsonl} sang \code{.jsonl.gz}, xin \textit{presigned PUT URL} (hạn 15 phút, ký vùng \code{s3v4}) qua \code{POST /sessions/raw-url}, tải thẳng lên S3 và \textbf{chỉ xóa bản gốc trên Pi khi S3 trả HTTP 2xx}.
+  \item \textbf{Gắn khóa S3 và lọc phiên rác:} cập nhật trường \code{metadata.raw\_data\_s3\_key} lên \code{POST /sessions}, đồng thời bỏ qua việc gửi lại các bản ghi cũ có \code{HR = 0} để không đưa phiên rác quay trở lại DynamoDB.
+\end{enumerate}
+
+\subsection{Hạ tầng AWS Serverless (SAM) và chính sách bảo mật}
+
+Toàn bộ hạ tầng đám mây được khai báo bằng mã (\textit{Infrastructure as Code}) trong \code{03\_Code/02\_aws-services/template.yaml} (Bảng~\ref{tab:aws-resources}). Hàm tổng hợp hằng đêm \code{daily.py} được EventBridge kích hoạt lúc \code{00:05} giờ Việt Nam (\code{Asia/Ho\_Chi\_Minh}) và chủ động \textbf{tính lại 2 ngày gần nhất} để bảo đảm các phiên đo gửi bù qua nửa đêm không bị bỏ sót.
+
+\begin{table}[H]
+  \caption{Tài nguyên lưu trữ và định tuyến REST API trên AWS Serverless}
+  \label{tab:aws-resources}
+  {\footnotesize
+  \begin{tabularx}{\textwidth}{@{}P{4.4cm}P{3.3cm}L@{}}
+    \toprule
+    \textbf{Tài nguyên / Route} & \textbf{Khóa / Xác thực} & \textbf{Vai trò} \\
+    \midrule
+    DynamoDB \code{Sessions} & \code{user\_id} + \code{timestamp\_start} & Lưu tóm tắt phiên và khóa \fpath{raw_data_s3_key} \\
+    \addlinespace[2pt]
+    DynamoDB \code{SpotMeasurements} & \code{user\_id} + \code{timestamp} & Lưu các số đo \spo{} + mạch từ YX110 \\
+    \addlinespace[2pt]
+    DynamoDB \code{DailyVitals} & \code{user\_id} + \code{date} (UTC+7) & Tổng hợp hằng ngày (tính lại 2 ngày gần nhất) \\
+    \addlinespace[2pt]
+    S3 \code{RawDataBucket} & Private, SSE-AES256 & Lưu dài hạn file thô \code{.jsonl.gz} \\
+    \addlinespace[2pt]
+    \code{POST /sessions}, \code{/raw-url}, \code{/measurements} & Bắt buộc \code{x-api-key} & Chỉ Pi 4 giữ khóa mới có quyền ghi \\
+    \addlinespace[2pt]
+    \code{GET /sessions}, \code{/measurements}, \code{/vitals/daily}, \code{/latest} & Công khai (không key) & Phục vụ GitHub Pages không lộ khóa bí mật \\
+    \bottomrule
+  \end{tabularx}}
+\end{table}
+
+Trong quá trình triển khai, đề tài đã thử nghiệm xác thực người dùng bằng AWS Cognito (luồng Authorization Code + PKCE, trả 401 khi thiếu token) nhưng chủ động gỡ bỏ để thống nhất một đường truy cập GitHub Pages đơn giản cho mục đích thử nghiệm một người dùng trong đồ án. Để giảm rủi ro bị lợi dụng từ trình duyệt bên ngoài, máy chủ WebSocket \code{/ws} và \code{/api/config} kiểm tra danh sách \code{ALLOWED\_ORIGINS} (chỉ chấp nhận GitHub Pages, localhost và hai domain Tailscale của đồ án).
+
+\subsection{Trợ lý giọng nói trên AWS EC2 và kết quả thực nghiệm}
+
+Trợ lý giọng nói trên EC2 (\code{03\_Code/01\_audio-agent/docker-compose.yml}) chạy hai container (\code{ollama} và \code{agent}) với cờ \code{restart: unless-stopped} trên máy \code{m7i-flex.large} (2 vCPU, 8~GB RAM), mở HTTPS/WSS qua \textbf{Tailscale Funnel} mà không mở cổng trực tiếp trên tường lửa EC2.
+
+\subsubsection{Kiểm chứng chống bịa số liệu (Prompt A vs Prompt B)}
+
+Thử nghiệm trực tiếp trên EC2 với ba câu hỏi (nhịp tim đúng: 74, huyết áp đúng: chưa đo, \spo{} đúng: 99), mỗi câu lặp 3 lần để tách ảnh hưởng của kích thước mô hình và cách viết prompt (Bảng~\ref{tab:prompt-ab}). \textit{Prompt A} chỉ dặn quy tắc chung, trong khi \textit{Prompt B} liệt kê thẳng từng sự thật (bao gồm cả chỉ số chưa đo).
+
+\begin{table}[H]
+  \caption{So sánh tỷ lệ trả lời đúng giữa hai kích thước LLM và hai cách viết prompt (3 lần hỏi/câu)}
+  \label{tab:prompt-ab}
+  \begin{tabularx}{\textwidth}{@{}P{3.6cm}cccc@{}}
+    \toprule
+    \textbf{Cấu hình} & \textbf{Nhịp tim (74)} & \textbf{Huyết áp (chưa đo)} & \textbf{\spo{} (99)} & \textbf{TG LLM} \\
+    \midrule
+    \code{qwen2.5:0.5b} + A & 0/3 & 0/3 & 0/3 & $\sim$0,8~s \\
+    \code{qwen2.5:0.5b} + B & 3/3 & 2/3 & 3/3 & $\sim$0,8~s \\
+    \code{qwen2.5:1.5b} + A & 3/3 & 2/3 & 3/3 & $\sim$1,5~s \\
+    \textbf{\code{qwen2.5:1.5b} + B} & \textbf{3/3} & \textbf{3/3} & \textbf{3/3} & $\sim$1,5~s \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Cách viết prompt ảnh hưởng mạnh hơn cả kích thước mô hình: tổ hợp \textbf{\code{qwen2.5:1.5b} + Prompt B} đạt tuyệt đối 9/9 lần đúng và không bịa số đo huyết áp.
+
+\subsubsection{Đánh giá thời gian phản hồi STT -- LLM -- TTS trên EC2}
+
+Đo tự động bằng \code{bench\_voice.py} qua 10 câu hỏi mẫu (âm thanh sạch từ Piper, \code{beam\_size=1}, \code{OLLAMA\_KEEP\_ALIVE=-1}) để so sánh hai mô hình STT (Bảng~\ref{tab:ec2-latency}).
+
+\begin{table}[H]
+  \caption{Thời gian phản hồi 10 câu hỏi mẫu của trợ lý giọng nói trên EC2 (\code{m7i-flex.large})}
+  \label{tab:ec2-latency}
+  \begin{tabularx}{\textwidth}{@{}P{4.2cm}CCCc@{}}
+    \toprule
+    \textbf{Mô hình STT} & \textbf{STT} & \textbf{LLM} & \textbf{TTS} & \textbf{Tổng (đúng STT)} \\
+    \midrule
+    \code{distil-medium.en} & 6,26~s & 2,24~s & 0,30~s & 8,60~s (9/10) \\
+    \textbf{\code{distil-small.en}} & \textbf{2,49~s} & \textbf{1,64~s} & \textbf{0,23~s} & \textbf{4,34~s (9/10)} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Đổi sang \code{faster-distil-whisper-small.en} giúp tăng tốc STT xấp xỉ 2,5 lần, đưa tổng thời gian phản hồi trung vị từ 8,60~s xuống còn \textbf{4,34~s/lượt} mà vẫn giữ nguyên độ chính xác 9/10 câu.
+
+\section{ĐÁNH GIÁ MÔ HÌNH BẤT THƯỜNG, KIỂM THỬ VÀ ĐỘ TIN CẬY}
+
+\subsection{Thực nghiệm phát hiện bất thường và LLM sinh báo cáo (Tuần 48)}
+
+Thực nghiệm được thực hiện bằng \fpath{03_Code/04_vitals-analysis/benchmark_w48.py} trên dữ liệu thật AWS đã loại bỏ hoàn toàn các trường EEG (5 phiên H303 gồm 4 phiên hợp lệ và 1 phiên lỗi \code{HR = 0}; 543 số đo YX110 khỏe mạnh với \spo{} 97--100\%, mạch 59--91~BPM chia thành 4 đoạn). Hai bộ kiểm thử được thiết kế song song:
+\begin{itemize}
+  \item \textbf{Suite A (dữ liệu thật nguyên bản):} đo tỷ lệ báo nhầm trên người khỏe mạnh và kiểm tra phát hiện phiên lỗi \code{20261117\_222419} (\code{HR = 0}).
+  \item \textbf{Suite B (dữ liệu thật + 6 kịch bản có nhãn):} giữ nguyên Đoạn 4 (98 mẫu) làm đối chứng bình thường, chèn 38 điểm bất thường vào Đoạn 1--3 (nhiễu xung mạch 165~BPM, nhịp nhanh 118--128~BPM, tụt \spo{} nặng 87--89\%, nhiễu tuột kẹp 82\%, nhịp chậm 42--46~BPM, giảm oxy máu nhẹ 91--94\%) cùng phiên lỗi \code{HR = 0}.
+\end{itemize}
+
+Kết quả so sánh năm cấu hình phát hiện bất thường trên CPU (\code{Intel Core i5-1135G7}) được trình bày trong Bảng~\ref{tab:anomaly-bench} và Hình~\ref{fig:anomaly-plot}.
+
+\begin{table}[H]
+  \caption{So sánh hiệu năng các mô hình phát hiện bất thường trên Suite A và Suite B}
+  \label{tab:anomaly-bench}
+  {\footnotesize
+  \begin{tabularx}{\textwidth}{@{}Lcccccc@{}}
+    \toprule
+    \textbf{Mô hình} & \textbf{FP Suite A} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1 (B)} & \textbf{Sự kiện} & \textbf{TG (B)} \\
+    \midrule
+    \code{Clinical-Rules + Rolling-MAD} & 24 (4,42\%) & 0,559 & \textbf{1,000} & 0,717 & \textbf{6/6} & 0,036~s \\
+    \code{Isolation Forest} (0,07) & 38 (7,00\%) & 0,763 & 0,763 & 0,763 & 5/6 & 0,198~s \\
+    \code{Local Outlier Factor} (0,07) & 38 (7,00\%) & 0,447 & 0,447 & 0,447 & 5/6 & \textbf{0,010~s} \\
+    \code{Chronos-Bolt-Tiny} & \textbf{0 (0,00\%)} & 0,467 & 0,184 & 0,264 & 5/6 & 0,280~s \\
+    \textbf{\code{Clinical-Thresholds + Chronos}} & \textbf{0 (0,00\%)} & \textbf{0,826} & \textbf{1,000} & \textbf{0,905} & \textbf{6/6} & \textbf{0,307~s} \\
+    \bottomrule
+  \end{tabularx}}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \chenhinh[0.95\textwidth]{../04_Report_Week48/figures/anomaly_detection_comparison.png}{So sánh cờ bất thường của 4 mô hình trên Suite B}
+  \caption{Tín hiệu mạch và \spo{} trên Suite B (vùng tô hồng là các mốc bất thường có nhãn) cùng vị trí gắn cờ của các mô hình.}
+  \label{fig:anomaly-plot}
+\end{figure}
+
+Có thể rút ra ba nhận xét quan trọng: (1) \code{Isolation Forest} và \code{LOF} bị ép tham số \code{contamination=0,07} nên báo nhầm tới 38/543 điểm trên dữ liệu khỏe mạnh; (2) \code{Chronos-Bolt-Tiny} đạt 0 báo nhầm và bắt chính xác mép chuyển tiếp nhưng tự thích nghi sau vài giây trong đoạn bất thường kéo dài (\code{Recall = 0,184}); (3) tổ hợp \textbf{\code{Clinical-Thresholds + Chronos-Bolt-Tiny}} khắc phục trọn vẹn hai điểm yếu trên, giữ \textbf{0 báo nhầm trên Suite A}, bắt đủ \textbf{6/6 sự kiện} với \textbf{F1 = 0,905} trong 0,31~s. Trên pipeline chính Pi 4 (Tier 1 không cài PyTorch), \code{Jump-Guard} được dùng thay cho \code{Chronos} để giữ mức RAM dưới 20~MB và thời gian chạy ~5~ms, trong khi \code{Chronos-Bolt-Tiny} luôn sẵn sàng ở Tier 2.
+
+Tiếp theo, ba LLM mở (\code{Qwen2.5-0.5B}, \code{Qwen2.5-1.5B}, \code{SmolLM2-1.7B}) được đánh giá trên CPU (giới hạn 220 token) ở hai chế độ \textit{Standalone} (tự đọc dữ liệu thô) và \textit{Hybrid} (nhận JSON từ bộ phát hiện), trình bày ở Bảng~\ref{tab:llm-bench}.
+
+\begin{table}[H]
+  \caption{Đánh giá ba LLM mở ở chế độ Standalone và Hybrid (CPU, giới hạn 220 token)}
+  \label{tab:llm-bench}
+  \begin{tabularx}{\textwidth}{@{}P{2.85cm}P{2.55cm}ccL@{}}
+    \toprule
+    \textbf{Mô hình} & \textbf{Chế độ} & \textbf{TG sinh} & \textbf{Bịa số} & \textbf{Nhận xét chính} \\
+    \midrule
+    \code{Qwen2.5-0.5B} & Standalone B / Hybrid A, B & 41--60~s & 0 & Tự detect chỉ 2/6; Hybrid nhầm TB \spo{} thành nhịp tim (98,7~bpm) \\
+    \addlinespace[2pt]
+    \code{Qwen2.5-1.5B} & Standalone B / Hybrid A, B & 113--161~s & 0 / \textbf{1} / 0 & Tự detect chỉ 1/6; Hybrid A bịa thời lượng \textit{``2h 5m''}; Hybrid B chính xác ở đoạn đầu \\
+    \addlinespace[2pt]
+    \code{SmolLM2-1.7B} & Standalone B / Hybrid A, B & 159--257~s & 0 & Standalone nhầm \spo{} 99--128\%; Hybrid B lặp cụm câu \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Kết quả khẳng định không nên dùng LLM nhỏ 0,5B--1,7B để tự phát hiện bất thường trên chuỗi thô; kiến trúc tối ưu là \textbf{báo cáo lai} (mẫu bảng Python xác định cho toàn bộ số liệu và sự kiện, LLM chỉ viết đoạn tóm tắt ngắn).
+
+\subsection{Kiểm chứng chịu lỗi mạng, nén S3 và kiểm thử tự động}
+
+Để kiểm chứng khả năng chịu mất mạng thực tế của hàng đợi SQLite trên Pi 4, đề tài thực hiện thí nghiệm \textbf{ngắt Wi-Fi thật} trong lúc đo phiên \code{20261117\_223808} (dùng \code{systemd-run} hẹn giờ bật lại sau 6 phút vì Pi chạy không màn hình). Bảng~\ref{tab:wifi-outage} ghi lại diễn biến chi tiết.
+
+\begin{table}[H]
+  \caption{Diễn biến thí nghiệm ngắt Wi-Fi thật trên Raspberry Pi 4 (ngày 17/11/2026)}
+  \label{tab:wifi-outage}
+  \begin{tabularx}{\textwidth}{@{}P{2.8cm}L@{}}
+    \toprule
+    \textbf{Mốc thời gian} & \textbf{Sự kiện ghi nhận} \\
+    \midrule
+    22:38:08 & Bắt đầu ghi phiên \code{20261117\_223808} \\
+    $\sim$22:38:30 & Ngắt kết nối Wi-Fi trên Raspberry Pi 4 \\
+    22:39 $\rightarrow$ 22:43 & 5 lần chạy \code{upload.py} đều báo \code{offline}, giữ nguyên dữ liệu trong \code{queue.db} \\
+    22:40:08 & Phiên kết thúc hợp lệ: dài 120~s, nhịp tim trung bình 63,7~BPM \\
+    22:43:46 & Wi-Fi tự động bật lại theo bộ hẹn giờ \code{systemd-run} \\
+    22:44 & Lần gửi đầu tiên sau khi có mạng đẩy bù phiên và 98 số đo \spo{} \textbf{đúng một lần} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Về lưu trữ dài hạn trên S3, thực nghiệm với 7 file dữ liệu thô trên Pi 4 cho thấy nén \code{gzip} giảm tổng dung lượng từ \textbf{13.199.781~byte xuống 2.132.750~byte (còn 16,2\%)}; toàn bộ file \code{.jsonl} và \code{.jsonl.gz} cục bộ chỉ bị xóa sau khi S3 xác nhận HTTP 200, giữ lại 5 phiên hợp lệ trên DynamoDB đều có khóa \code{raw\_data\_s3\_key}.
+
+Toàn bộ các thành phần phần mềm đều có bộ kiểm thử tự động đi kèm:
+\begin{itemize}
+  \item \code{03\_Code/02\_aws-services/}: 14 bài test \code{pytest} (\code{test\_daily.py}: 8, \code{test\_sessions.py}: 4, \code{test\_measurements.py}: 2).
+  \item \code{04\_Data/gateway/}: 23 bài test \code{pytest} (\code{test\_upload.py}: 10 gồm cả thử nghiệm \code{HTTPServer} thật cho PUT S3, \code{test\_features.py}: 6, \code{test\_gateway.py}: 3, \code{test\_session.py}: 4).
+  \item \code{03\_Code/05\_pi-edge/}: 8 bài test \code{pytest} kiểm thử API cục bộ, phân tích sức khỏe, điều khiển BLE và bật/tắt Voice Agent.
+  \item \code{04\_Data/muse2/test\_decode.py}: kiểm thử xác nhận bộ giải mã gói EEG, PPG, IMU, telemetry và lắp ghép lệnh JSON.
+  \item \code{04\_Data/muse2/test\_analyze\_rest\_math.py}: kiểm thử chương trình phân tích nghỉ và tính nhẩm trên bản ghi giả lập.
+  \item \code{03\_Code/validate\_schemas.py} (chạy trên GitHub Actions CI): kiểm tra hợp lệ dữ liệu mẫu theo JSON Schema và so khớp byte-by-byte hai bản schema giữa \code{04\_Data/schemas/} và \code{03\_Code/02\_aws-services/src/}.
+\end{itemize}
+
+% =====================================================================
+\chuong{Tổng kết và ứng dụng}
+% =====================================================================
+
+\section{KẾT QUẢ ĐẠT ĐƯỢC}
+
+Sau quá trình nghiên cứu, thiết kế và thực nghiệm, đồ án đã hoàn thành toàn diện các mục tiêu đề ra và bàn giao một hệ thống hoạt động thực tế với hai pipeline bổ trợ lẫn nhau (Bảng~\ref{tab:summary-results}).
+
+\begin{table}[htbp]
+  \caption{Tổng hợp các kết quả đạt được của đồ án}
+  \label{tab:summary-results}
+  \begin{tabularx}{\textwidth}{@{}P{3.3cm}L@{}}
+    \toprule
+    \textbf{Hạng mục} & \textbf{Kết quả đạt được và số liệu kiểm chứng} \\
+    \midrule
+    Thu nhận BLE đa thiết bị & Kết nối đồng thời Muse 2, Magene H303 và Yuwell YX110 trong 1 tiến trình \code{asyncio} trên Pi 4; 10 phút Wi-Fi bật đạt 0 lần rớt kết nối, khoảng trống tối đa của Muse 2 là 0,2~s \\
+    \addlinespace[2pt]
+    Xử lý tín hiệu sinh lý & Triển khai lọc Notch 50~Hz, Butterworth HP 1~Hz SOS, Welch PSD và vector 72 đặc trưng EEG; loại kênh nhiễu trước khi tóm tắt phiên; kiểm chứng sóng Alpha (TP9: 3,17$\times$, TP10: 2,47$\times$); so sánh sơ bộ nghỉ và tính nhẩm (một người, $\theta/\alpha$ sau tai tăng 3/3 lượt); xác nhận H303 lệch YX110 $< 0{,}3$~BPM \\
+    \addlinespace[2pt]
+    \textbf{Pipeline chính: All-in-One Pi 4} & Vận hành hoàn chỉnh độc lập trên Pi 4 (\code{pi\_server.py}, SQLite cục bộ, \code{health\_analyzer.py} Tier 1/2, tính \code{overall\_score} ở API cục bộ (không hiển thị trên web), điều khiển BLE trực tiếp từ web, cuộn phiên 5 phút, bật/tắt Voice Agent để giải phóng RAM, chat giọng nói và văn bản song ngữ VI/EN) \\
+    \addlinespace[2pt]
+    Pipeline mở rộng: Cloud AWS \& EC2 & Hạ tầng AWS SAM (3 DynamoDB, S3 SSE-AES256, tổng hợp 2 ngày gần nhất lúc 00:05 UTC+7); ngắt Wi-Fi thật gửi bù đúng 1 lần; nén S3 còn 16,2\%; trợ lý trên EC2 đạt trung vị 4,34~s/lượt và 9/9 đúng chống bịa số \\
+    \addlinespace[2pt]
+    Phát hiện bất thường \& báo cáo lai & Tổ hợp \textit{Clinical-Thresholds + Chronos-Bolt-Tiny} đạt 0 báo nhầm Suite A, F1 = 0,905, bắt 6/6 sự kiện (0,31~s); Tier 1 trên Pi chạy ~5~ms, $< 20$~MB RAM \\
+    \addlinespace[2pt]
+    Chất lượng mã nguồn & 5 JSON Schema đồng bộ CI; hơn 40 kiểm thử đơn vị/tích hợp trên Gateway, AWS, Pi Edge và bộ giải mã Muse 2 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{SO SÁNH HAI PIPELINE VÀ HƯỚNG ỨNG DỤNG THỰC TIỄN}
+
+\subsection{Đối chiếu kịch bản vận hành của hai pipeline}
+
+Bảng~\ref{tab:pipeline-tradeoff} so sánh hai pipeline theo các tiêu chí vận hành thực tế để lựa chọn phù hợp với từng hoàn cảnh sử dụng.
+
+\begin{table}[H]
+  \caption{Đối chiếu tiêu chí vận hành giữa Pipeline chính (All-in-One Pi 4) và Pipeline Cloud AWS}
+  \label{tab:pipeline-tradeoff}
+  \begin{tabularx}{\textwidth}{@{}P{2.6cm}LL@{}}
+    \toprule
+    \textbf{Tiêu chí} & \textbf{All-in-One trên Pi 4 (chính)} & \textbf{Cloud AWS + EC2 (mở rộng)} \\
+    \midrule
+    Chi phí vận hành & Gần như 0 đồng sau đầu tư phần cứng ban đầu & Chi phí AWS/EC2 tính theo giờ bật (EC2 \code{m7i-flex.large} $\sim$0,12~USD/h) \\
+    Quyền riêng tư & Rất cao: dữ liệu sinh lý và âm thanh không rời khỏi mạng nội bộ & Trung bình: lưu trên đám mây, API \code{GET} hiện mở công khai cho demo \\
+    Khả năng offline & Hoạt động trọn vẹn không cần Internet (khi đặt \code{SYNC\_TO\_AWS=0}) & Cần Internet để đồng bộ và tương tác với trợ lý EC2 \\
+    Sức mạnh trợ lý AI & Nhẹ (\code{tiny} + \code{0.5b}), ưu tiên tiết kiệm RAM (1,5--1,8~GB) & Mạnh hơn (\code{distil-small.en} + \code{1.5b}), độ trễ trung vị 4,34~s \\
+    Khả năng mở rộng & Phù hợp 1--2 người dùng cục bộ trong gia đình/phòng lab & Dễ mở rộng nhiều thiết bị và truy cập từ xa toàn cầu \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Các ứng dụng thực tiễn}
+
+Nhờ thiết kế mô-đun và khả năng chuyển đổi linh hoạt giữa biên và đám mây, hệ thống có thể ứng dụng trong bốn nhóm bài toán tiêu biểu:
+\begin{itemize}
+  \item \textbf{Hỗ trợ tự chăm sóc sức khỏe cá nhân và thiền/tập trung:} người dùng đeo cảm biến tại nhà, theo dõi chỉ số thời gian thực, so sánh phiên đo với mức thường của mình và hỏi đáp rảnh tay bằng tiếng Việt/tiếng Anh về nhịp tim hoặc \spo{} vừa đo.
+  \item \textbf{Triển khai tại nơi mạng yếu hoặc yêu cầu quyền riêng tư cao:} pipeline All-in-One trên Pi 4 phù hợp cho hộ gia đình vùng xa, phòng thí nghiệm nội bộ hoặc buổi kiểm tra sức khỏe sơ bộ mà không cần gửi dữ liệu cá nhân ra máy chủ bên ngoài.
+  \item \textbf{Theo dõi từ xa qua Internet (kết hợp Cloud AWS):} người thân hoặc người hướng dẫn có thể xem lịch sử phiên đo và xu hướng sinh hiệu theo ngày qua đường dẫn GitHub Pages ổn định mà không cần mở máy chủ EC2 liên tục.
+  \item \textbf{Nền tảng học thuật và nghiên cứu mở:} toàn bộ chuỗi giải mã BLE, dữ liệu thô \code{.jsonl}, 72 đặc trưng EEG và khung benchmark bất thường/LLM có thể tái sử dụng trực tiếp trong giảng dạy xử lý tín hiệu y sinh và thử nghiệm thuật toán mới.
+\end{itemize}
+
+\section{HẠN CHẾ CỦA ĐỒ ÁN}
+
+Bên cạnh những kết quả đạt được, hệ thống vẫn tồn tại một số hạn chế cần nêu rõ:
+\begin{itemize}
+  \item \textbf{Chỉ số HRV chưa phản ánh đúng biến thiên thực:} đai ngực Magene H303 phát lặp các giá trị R--R cũ ở tần số 2~Hz thay vì từng nhịp đập riêng lẻ, dẫn đến giá trị RMSSD tính toán bị kéo giảm giả tạo ($\sim$6,1~ms) và buộc phải tạm ẩn trên giao diện.
+  \item \textbf{Tóm tắt EEG chưa tách riêng vùng sau tai:} trường \code{average\_eeg} hiện vẫn lấy trung bình cả hai kênh trán \code{AF7/AF8} (chịu nhiễu chớp mắt) cùng hai kênh \code{TP9/TP10}, làm tỷ trọng dải Delta bị đẩy cao trong các phiên đo tỉnh táo.
+  \item \textbf{Phiên đo trên đám mây chỉ lưu giá trị trung bình:} chưa xem được diễn biến nhịp tim hay EEG bên trong một phiên trên Web Dashboard.
+  \item \textbf{Đánh giá EEG còn sơ bộ:} hiệu ứng tăng Alpha khi nhắm mắt và thí nghiệm nghỉ so với tính nhẩm đều chỉ thực hiện trên một người, một buổi; đề tài chưa phân loại trạng thái tập trung hay căng thẳng và công thức $S_{\text{eeg}}$ chưa được kiểm chứng.
+  \item \textbf{Giới hạn phần cứng và phạm vi đo:} không có cảm biến huyết áp; Muse 2 chỉ có pin khoảng 4--5 giờ và không có kênh EOG/EMG hay dữ liệu PSG đối chứng nên chưa thể phân giai đoạn giấc ngủ.
+  \item \textbf{Đánh giá định lượng trên phần cứng Pi 4 còn chưa đầy đủ:} thời gian phản hồi giọng nói trên EC2 đã được đo tự động qua 10 câu mẫu, nhưng độ trễ STT/LLM/TTS thực tế của cấu hình All-in-One trên Cortex-A72 mới dừng ở mức ước tính lý thuyết; đồng thời mô hình \code{qwen2.5:0.5b} vẫn nhạy với lỗi suy luận hơn bản \code{1.5b}.
+  \item \textbf{Bộ dữ liệu bất thường và mô hình ngôn ngữ nhỏ:} Suite B sử dụng các kịch bản bất thường chèn nhân tạo trên nền dữ liệu khỏe mạnh do chưa thu được ca bệnh lý thực tế. Các LLM cỡ nhỏ (0,5B--1,7B) chạy chậm trên CPU và đôi khi bỏ sót cảnh báo nếu JSON đầu vào dài.
+  \item \textbf{Bảo mật chế độ đám mây còn ở mức thử nghiệm:} trên pipeline AWS, các route \code{GET} hiện mở công khai cho bản demo một người dùng; cơ chế kiểm tra header \code{Origin} trên WebSocket chỉ ngăn chặn trình duyệt lạ chứ chưa ngăn được công cụ tự động giả mạo header.
+\end{itemize}
+
+\section{HƯỚNG PHÁT TRIỂN TIẾP THEO}
+
+Trên nền tảng hiện có, đề tài đề xuất lộ trình phát triển theo hai giai đoạn:
+\begin{itemize}
+  \item \textbf{Ngắn hạn:}
+  \begin{itemize}
+    \item Đo đạc thực nghiệm độ trễ, mức tiêu thụ RAM và nhiệt độ CPU của toàn bộ trợ lý giọng nói (\code{tiny} + \code{qwen2.5:0.5b} + \code{Piper}) cũng như \code{Chronos-Bolt-Tiny} Tier 2 trực tiếp trên Raspberry Pi 4 bằng bộ câu hỏi tiếng Việt và tiếng Anh.
+    \item Nâng cấp \code{session.py} để tách riêng đặc trưng của hai kênh sau tai (\code{TP9/TP10}) khỏi hai kênh trán (\code{AF7/AF8}) trước khi đưa EEG vào đánh giá bất thường và kiểm chứng điểm \code{overall\_score} Phương án 2 trước khi đưa trở lại giao diện.
+    \item Khảo sát cách lọc bỏ gói R--R lặp hoặc thử nghiệm thiết bị đo điện tim cho chuỗi R--R từng nhịp thật để khôi phục chỉ số HRV (RMSSD, SDNN).
+  \end{itemize}
+  \item \textbf{Trung hạn và dài hạn:}
+  \begin{itemize}
+    \item Hoàn thiện hồ sơ người dùng động và triển khai chấm điểm cá nhân hóa theo Z-score + Sigmoid (Phương án 3) sau tối thiểu 3 phiên hiệu chuẩn nền.
+    \item Đánh giá lại mô hình phát hiện bất thường trên tập dữ liệu y sinh công khai có nhãn bệnh lý thực tế; nghiên cứu các mô hình học máy nhận diện trạng thái thư giãn/tập trung trên vector 72 đặc trưng EEG.
+    \item Đóng gói Web Dashboard dưới dạng Progressive Web App (PWA) và bật lại xác thực đa người dùng (AWS Cognito / OAuth2) cho chế độ đám mây trước khi mở rộng triển khai thực tế.
+  \end{itemize}
+\end{itemize}
+
+% ---------- PHẦN PHỤ SAU: TÀI LIỆU THAM KHẢO ----------
+\phansau
+
+\begin{thebibliography}{99}
+
+\bibitem{jadeja2021}
+N. M. Jadeja, \textit{How to Read an EEG}. Cambridge University Press, 2021. DOI: 10.1017/9781108918923.
+
+\bibitem{aeta2025}
+P. L. Son, D. Tran, D. Dam, và L. Pham, ``On the Study of Mental State Recognition from Wearable EEG: Feature Analysis and Model Evaluation,'' trong \textit{Proceedings of AETA 2025}, 2025.
+
+\bibitem{welch1967}
+P. D. Welch, ``The use of fast Fourier transform for the estimation of power spectra: A method based on time averaging over short, modified periodograms,'' \textit{IEEE Transactions on Audio and Electroacoustics}, vol.~15, no.~2, tr.~70--73, 1967.
+
+\bibitem{hjorth1970}
+B. Hjorth, ``EEG analysis based on time domain properties,'' \textit{Electroencephalography and Clinical Neurophysiology}, vol.~29, no.~3, tr.~306--310, 1970.
+
+\bibitem{btcore}
+Bluetooth SIG, \textit{Bluetooth Core Specification \& Heart Rate Service Specification (0x180D / 0x2A37)}.
+
+\bibitem{chronos2024}
+A. F. Ansari \textit{et al.}, ``Chronos: Learning the Language of Time Series,'' \textit{arXiv:2403.07815}, 2024.
+
+\bibitem{oneliners2026}
+Zhu \textit{et al.}, ``When Foundation Models are One-Liners,'' trong \textit{ICLR}, 2026.
+
+\bibitem{healthllm2024}
+Y. Kim \textit{et al.}, ``Health-LLM: Large Language Models Can Make Sense of Wearable Health Data,'' \textit{arXiv:2401.06866}, 2024.
+
+\bibitem{phllm2024}
+J. Cosentino \textit{et al.}, ``Towards a Personal Health Large Language Model (PH-LLM),'' \textit{arXiv:2406.06474}, 2024.
+
+\bibitem{who2011}
+World Health Organization, \textit{Pulse Oximetry Training Manual}. Geneva: WHO, 2011.
+
+\bibitem{aha_tachy}
+American Heart Association, ``Tachycardia: Fast Heart Rate.'' [Trực tuyến]. Địa chỉ: \url{https://www.heart.org/en/health-topics/arrhythmia/about-arrhythmia/tachycardia--fast-heart-rate}
+
+\bibitem{kusumoto2019}
+F. M. Kusumoto \textit{et al.}, ``2018 ACC/AHA/HRS Guideline on the Evaluation and Management of Patients With Bradycardia and Cardiac Conduction Delay,'' \textit{Circulation}, vol.~140, no.~8, pp.~e382--e482, 2019.
+
+\end{thebibliography}
+
+% ---------- PHỤ LỤC A ----------
+\phuluc
+\chapter*{Phụ lục A: Cấu trúc mã nguồn và hướng dẫn triển khai nhanh trên Pi 4}
+{\setstretch{1.05}\setlength\parskip{4pt}
+\section*{A.1. Cấu trúc thư mục chính của đồ án}
+{\footnotesize
+\begin{verbatim}
+HCMUT-Project/
+|-- device_constraints.yaml    # Rang buoc phan cung PC/Pi 4 & cam bien
+|-- 00_Tasks/                  # Ke hoach tuan (tieng Viet)
+|-- 01_Documents/              # Sach How to Read an EEG & AETA 2025
+|-- 02_Outputs/
+|   |-- report/                # Bao cao tuan 45-48 & LaTeX
+|   |-- theory/                # Tai lieu kien truc, DSP/EEG, BLE
+|   |-- w48_t1_model_comparison.md
+|   `-- w48_t2_overall_score_and_sleep_scope.md
+|-- 03_Code/
+|   |-- validate_schemas.py    # Kiem tra schema & dong bo CI
+|   |-- 01_audio-agent/        # Voice Agent + Docker Compose (EC2)
+|   |-- 02_aws-services/       # AWS SAM (APIGW, Lambda, DynamoDB, S3)
+|   |-- 03_web-app/            # Web Dashboard HTML/CSS/JS (VI/EN)
+|   |-- 04_vitals-analysis/    # Benchmark TSFM/LLM Tuan 48
+|   `-- 05_pi-edge/            # Pipeline chinh All-in-One Pi 4
+`-- 04_Data/
+    |-- gateway/               # gateway, features, session, upload
+    |-- muse2/                 # decode.py & dashboard Muse 2
+    |-- magene_h303/           # Parser 0x2A37 & dashboard H303
+    |-- yuwell_yx110/          # Parser 0xFFE4 & dashboard YX110
+    `-- schemas/               # 5 JSON Schema goc
+\end{verbatim}
+}
+
+\section*{A.2. Triển khai nhanh Pipeline chính All-in-One trên Raspberry Pi 4}
+Các bước cài đặt và vận hành độc lập không phụ thuộc AWS:
+{\footnotesize
+\begin{verbatim}
+# 1. Cai dat moi truong cho pipeline chinh
+cd ~/HCMUT-Project/03_Code/05_pi-edge
+bash setup_pi.sh
+
+# 2. Chay server tich hop (Dashboard + API + Health + Voice) cong 8000
+QUEUE_DB_PATH=~/sensors/gateway/queue.db OLLAMA_KEEP_ALIVE=-1 \
+  venv/bin/python pi_server.py
+
+# 3. (Tuy chon) Tat Voice Agent de chay sieu nhe (< 50 MB RAM)
+ENABLE_VOICE=0 QUEUE_DB_PATH=~/sensors/gateway/queue.db \
+  python3 pi_server.py
+
+# 4. Cap HTTPS qua Tailscale de trinh duyet su dung micro
+sudo tailscale serve --bg 8000
+
+# 5. (Tuy chon) Tat dong bo AWS khi van hanh thuan offline
+#    Them SYNC_TO_AWS=0 vao crontab cua upload.py
+\end{verbatim}
+}
+}
+
+% ---------- BÌA 3, BÌA 4 TRỐNG ----------
+\taobiasau
+
+\end{document}
