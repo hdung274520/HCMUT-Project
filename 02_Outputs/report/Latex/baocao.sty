@@ -111,7 +111,7 @@
 \newcommand\bc@footer{Trang \textbf{\thepage} / \textbf{\pageref*{bc@lastmain}}}
 \fancypagestyle{main}{%
   \fancyhf{}%
-  \fancyhead[R]{\bc@chkhdr\ifbc@hdr\ifodd\value{page}\bfseries\itshape\bc@tacgia\fi\fi}% trang lẻ: tên nhóm, canh phải
+  \fancyhead[R]{\bc@chkhdr\ifbc@hdr\ifodd\value{page}\bfseries\itshape\leftmark\fi\fi}% trang lẻ: Chương n: tên chương, canh phải
   \fancyhead[L]{\bc@chkhdr\ifbc@hdr\ifodd\value{page}\else\bfseries\itshape\leftmark\fi\fi}% trang chẵn: Chương n: tên chương
   \fancyfoot[C]{\bc@footer}%
   \renewcommand\headrule{\bc@chkhdr\ifbc@hdr\hrule\@height1pt\@width\headwidth\vskip-1pt\fi}\renewcommand\footrulewidth{0.5pt}}
