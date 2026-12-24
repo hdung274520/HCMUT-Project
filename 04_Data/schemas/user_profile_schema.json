@@ -58,7 +58,7 @@
     },
     "physiological_baselines": {
       "type": "object",
-      "required": ["max_heart_rate", "resting_heart_rate", "blood_pressure_baseline"],
+      "required": ["max_heart_rate", "resting_heart_rate"],
       "properties": {
         "max_heart_rate": {
           "type": "integer",
@@ -109,18 +109,6 @@
                 "min": { "type": "integer" },
                 "max": { "type": "integer" }
               }
-            }
-          }
-        },
-        "blood_pressure_baseline": {
-          "type": "object",
-          "required": ["systolic", "diastolic"],
-          "properties": {
-            "systolic": {
-              "type": "integer"
-            },
-            "diastolic": {
-              "type": "integer"
             }
           }
         }

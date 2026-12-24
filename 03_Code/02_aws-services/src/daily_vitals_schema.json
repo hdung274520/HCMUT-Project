@@ -36,18 +36,6 @@
           "minimum": 0,
           "maximum": 100
         },
-        "average_blood_pressure": {
-          "type": "object",
-          "required": ["systolic", "diastolic"],
-          "properties": {
-            "systolic": {
-              "type": "integer"
-            },
-            "diastolic": {
-              "type": "integer"
-            }
-          }
-        },
         "sleep_summary": {
           "type": "object",
           "properties": {

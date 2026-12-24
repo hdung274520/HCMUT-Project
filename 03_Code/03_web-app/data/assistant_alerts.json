@@ -39,22 +39,6 @@
       }
     },
     {
-      "timestamp": "2026-06-30T08:02:30+07:00",
-      "speaker": "user",
-      "text": "Is my blood pressure okay?",
-      "vosk_confidence": 0.95
-    },
-    {
-      "timestamp": "2026-06-30T08:02:38+07:00",
-      "speaker": "assistant",
-      "text": "Your average blood pressure today is 120/78 mmHg — right in the ideal range. Your baseline is 118/76, perfectly stable!",
-      "action_details": {
-        "intent_detected": "query_blood_pressure",
-        "tool_called": "get_blood_pressure",
-        "context_tokens_used": 210
-      }
-    },
-    {
       "timestamp": "2026-06-30T08:03:45+07:00",
       "speaker": "user",
       "text": "I went for a 45-minute run this morning, how did it go?",

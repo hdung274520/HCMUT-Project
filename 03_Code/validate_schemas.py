@@ -63,10 +63,6 @@ def run_tests():
                 "fat_burn": { "min": 115, "max": 134 },
                 "aerobic": { "min": 134, "max": 153 },
                 "anaerobic": { "min": 153, "max": 172 }
-            },
-            "blood_pressure_baseline": {
-                "systolic": 118,
-                "diastolic": 76
             }
         },
         "eeg_baselines": {
@@ -111,9 +107,7 @@ def run_tests():
             "overall_score": 85,
             "average_vitals": {
                 "heart_rate_bpm": 62.5,
-                "hrv_ms": 78.0,
-                "systolic_bp": 110,
-                "diastolic_bp": 70
+                "hrv_ms": 78.0
             },
             "average_eeg": {
                 "alpha": 0.12,
@@ -191,9 +185,7 @@ def run_tests():
             "overall_score": 42,
             "average_vitals": {
                 "heart_rate_bpm": 95.8,
-                "hrv_ms": 28.5,
-                "systolic_bp": 138,
-                "diastolic_bp": 88
+                "hrv_ms": 28.5
             },
             "average_eeg": {
                 "alpha": 0.15,
@@ -307,10 +299,6 @@ def run_tests():
         "daily_summary": {
             "resting_heart_rate_bpm": 61,
             "average_blood_oxygen_pct": 98.2,
-            "average_blood_pressure": {
-                "systolic": 115,
-                "diastolic": 74
-            },
             "sleep_summary": {
                 "total_sleep_seconds": 27600,
                 "sleep_score": 82

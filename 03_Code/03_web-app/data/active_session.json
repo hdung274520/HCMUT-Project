@@ -18,9 +18,7 @@
     "average_vitals": {
       "heart_rate_bpm": 58,
       "hrv_ms": 42.5,
-      "heart_rate_source": "magene_h303",
-      "systolic_bp": 112,
-      "diastolic_bp": 72
+      "heart_rate_source": "magene_h303"
     },
     "average_eeg": {
       "alpha": 0.12,
@@ -91,21 +89,21 @@
     { "timestamp": "06:30", "alpha": 0.30, "beta": 0.28, "theta": 0.25, "delta": 0.17 }
   ],
   "vitals_series": [
-    { "timestamp": "23:00", "heart_rate": 72, "hrv": 35, "systolic": 118, "diastolic": 76 },
-    { "timestamp": "23:30", "heart_rate": 65, "hrv": 38, "systolic": 115, "diastolic": 74 },
-    { "timestamp": "00:00", "heart_rate": 58, "hrv": 42, "systolic": 112, "diastolic": 72 },
-    { "timestamp": "00:30", "heart_rate": 54, "hrv": 45, "systolic": 110, "diastolic": 70 },
-    { "timestamp": "01:00", "heart_rate": 56, "hrv": 44, "systolic": 112, "diastolic": 72 },
-    { "timestamp": "01:30", "heart_rate": 60, "hrv": 40, "systolic": 114, "diastolic": 73 },
-    { "timestamp": "02:00", "heart_rate": 55, "hrv": 46, "systolic": 110, "diastolic": 70 },
-    { "timestamp": "02:30", "heart_rate": 52, "hrv": 48, "systolic": 108, "diastolic": 68 },
-    { "timestamp": "03:00", "heart_rate": 58, "hrv": 43, "systolic": 112, "diastolic": 72 },
-    { "timestamp": "03:30", "heart_rate": 56, "hrv": 44, "systolic": 110, "diastolic": 71 },
-    { "timestamp": "04:00", "heart_rate": 58, "hrv": 42, "systolic": 112, "diastolic": 72 },
-    { "timestamp": "04:30", "heart_rate": 55, "hrv": 45, "systolic": 110, "diastolic": 70 },
-    { "timestamp": "05:00", "heart_rate": 52, "hrv": 47, "systolic": 108, "diastolic": 68 },
-    { "timestamp": "05:30", "heart_rate": 58, "hrv": 43, "systolic": 112, "diastolic": 72 },
-    { "timestamp": "06:00", "heart_rate": 62, "hrv": 40, "systolic": 115, "diastolic": 74 },
-    { "timestamp": "06:30", "heart_rate": 70, "hrv": 36, "systolic": 118, "diastolic": 76 }
+    { "timestamp": "23:00", "heart_rate": 72, "hrv": 35 },
+    { "timestamp": "23:30", "heart_rate": 65, "hrv": 38 },
+    { "timestamp": "00:00", "heart_rate": 58, "hrv": 42 },
+    { "timestamp": "00:30", "heart_rate": 54, "hrv": 45 },
+    { "timestamp": "01:00", "heart_rate": 56, "hrv": 44 },
+    { "timestamp": "01:30", "heart_rate": 60, "hrv": 40 },
+    { "timestamp": "02:00", "heart_rate": 55, "hrv": 46 },
+    { "timestamp": "02:30", "heart_rate": 52, "hrv": 48 },
+    { "timestamp": "03:00", "heart_rate": 58, "hrv": 43 },
+    { "timestamp": "03:30", "heart_rate": 56, "hrv": 44 },
+    { "timestamp": "04:00", "heart_rate": 58, "hrv": 42 },
+    { "timestamp": "04:30", "heart_rate": 55, "hrv": 45 },
+    { "timestamp": "05:00", "heart_rate": 52, "hrv": 47 },
+    { "timestamp": "05:30", "heart_rate": 58, "hrv": 43 },
+    { "timestamp": "06:00", "heart_rate": 62, "hrv": 40 },
+    { "timestamp": "06:30", "heart_rate": 70, "hrv": 36 }
   ]
 }

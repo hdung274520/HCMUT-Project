@@ -46,9 +46,9 @@ class FasterWhisperSTT(BaseSTT):
         if len(audio) > 16000 * 15:
             audio = audio[-16000 * 15:]
         initial_prompt = (
-            "SpO2, nhịp tim, huyết áp, sóng não EEG."
+            "SpO2, nhịp tim, sóng não EEG."
             if self.lang == "vi"
-            else "SpO2, heart rate, blood pressure, EEG."
+            else "SpO2, heart rate, EEG."
         )
         use_vad_filter = os.getenv("WHISPER_VAD_FILTER", "1").strip() != "0"
         single_temp = os.getenv("WHISPER_SINGLE_TEMP", "0").strip() == "1"

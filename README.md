@@ -1,6 +1,6 @@
 # Medical Signal Audio Assistant (EEG, Sleep & Vital Monitoring)
 
-An AI-powered, real-time Audio Agent integrated with AWS cloud services and a mobile application, specifically designed for monitoring, analyzing, and reporting medical signals (such as EEG sleep stages, blood pressure, and other physiological vital signs).
+An AI-powered, real-time Audio Agent integrated with AWS cloud services and a mobile application, specifically designed for monitoring, analyzing, and reporting medical signals (such as EEG, heart rate, SpO2, and other physiological vital signs).
 
 ---
 
@@ -11,7 +11,7 @@ This research and development project aims to bridge the gap between physiologic
 ### Core Components
 
 1. **Audio Agent**
-   * Real-time voice assistant enabling users to query their sleep metrics, ask about blood pressure levels, and receive voice-guided notifications or health recommendations.
+   * Real-time voice assistant enabling users to query their EEG, heart rate, and SpO2 metrics and receive voice-guided notifications or health recommendations.
    * Leverages local or cloud-based LLM, TTS, and STT pipelines.
 
 2. **AWS Services Integration**

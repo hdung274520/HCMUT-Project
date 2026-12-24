@@ -36,7 +36,7 @@ const I18N = {
     'sensor.busy': '...',
     'profile.label': 'Hồ sơ người đo',
     'profile.maxhr': 'HR tối đa',
-    'profile.bpRef': 'HA tham chiếu',
+    'profile.rhr': 'HR nghỉ TB',
     'profile.subject': 'Đối tượng {id}',
     'profile.ageUnit': 'tuổi',
     'gender.male': 'Nam',
@@ -61,18 +61,20 @@ const I18N = {
     'header.voice': 'Trợ lý giọng nói',
     'kpi.hr': 'Nhịp tim',
     'kpi.spo2': 'Oxy máu',
-    'kpi.bp': 'Huyết áp',
+    'kpi.healthScore': 'Điểm sức khỏe',
+    'kpi.sessionsCount': 'Phiên đã ghi',
+    'kpi.sessionsMeta': 'Tổng số phiên trong hệ thống',
+    'kpi.scoreMeta': 'Phiên gần nhất · {ts}',
+    'unit.sessions': 'phiên',
     'kpi.sleepScore': 'Điểm giấc ngủ',
     'kpi.eegAlpha': 'Sóng Alpha',
     'kpi.waiting': 'Đang chờ dữ liệu',
     'kpi.noReadings': 'Chưa có số đo',
     'kpi.noSpo2': 'Chưa có số đo SpO₂',
-    'kpi.noBpSensor': 'Chưa gắn cảm biến huyết áp',
     'kpi.noMuse': 'Chưa có phiên Muse 2',
     'kpi.dailyAvg': 'Trung bình ngày · {date}',
     'kpi.overnightSummary': 'Tổng hợp đêm qua',
     'kpi.sleepHours': 'Tổng thời gian ngủ: {h} giờ',
-    'kpi.baseline': 'Tham chiếu: {sys}/{dia}',
     'status.noData': 'Chưa có',
     'status.normal': 'Bình thường',
     'status.low': 'Thấp',
@@ -132,7 +134,7 @@ const I18N = {
     'insights.hr': '<strong>Nhịp tim {hr} bpm ({st}):</strong> đo qua {dev} lúc {ts}.',
     'insights.spo2': '<strong>SpO₂ {sp}% ({st}):</strong> đo spot qua {dev} lúc {ts}.',
     'insights.archive': '<strong>Lưu trữ &amp; độ phủ:</strong> {s3}/{total} phiên đã sao lưu S3 gzip; {eeg} phiên có dữ liệu EEG Muse 2.',
-    'insights.unmeasured': '<strong>Chỉ số chưa đo:</strong> Huyết áp (chưa có thiết bị) và HRV (H303 lặp RR ở 2 Hz) được ẩn để tránh hiển thị số giả.',
+    'insights.unmeasured': '<strong>Chỉ số chưa đo:</strong> HRV (H303 lặp RR ở 2 Hz) được ẩn để tránh hiển thị số giả.',
     'eeg.picker': 'Phiên đo:',
     'eeg.hrOnly': 'Chỉ HR',
     'eeg.seriesTitle': 'Sóng não EEG qua đêm',
@@ -212,7 +214,7 @@ const I18N = {
     'voice.welcome': 'Chạm nút micro để hỏi về các chỉ số sức khỏe mới nhất.',
     'voice.hint1': '"Nhịp tim của tôi bao nhiêu?"',
     'voice.hint2': '"SpO2 hiện tại của tôi?"',
-    'voice.hint3': '"Huyết áp của tôi thế nào?"',
+    'voice.hint3': '"Sóng Alpha EEG của tôi?"',
     'status.idle': 'Bấm để bắt đầu',
     'status.listening': 'Đang lắng nghe... hãy nói',
     'status.thinking': 'Đang xử lý câu hỏi...',
@@ -258,7 +260,7 @@ const I18N = {
     'sensor.busy': '...',
     'profile.label': 'Subject Profile',
     'profile.maxhr': 'Max HR',
-    'profile.bpRef': 'BP Ref',
+    'profile.rhr': 'Resting HR',
     'profile.subject': 'Subject {id}',
     'profile.ageUnit': 'yrs',
     'gender.male': 'Male',
@@ -283,18 +285,20 @@ const I18N = {
     'header.voice': 'Voice Assistant',
     'kpi.hr': 'Heart Rate',
     'kpi.spo2': 'Blood Oxygen',
-    'kpi.bp': 'Blood Pressure',
+    'kpi.healthScore': 'Health Score',
+    'kpi.sessionsCount': 'Recorded Sessions',
+    'kpi.sessionsMeta': 'Total sessions recorded',
+    'kpi.scoreMeta': 'Latest session · {ts}',
+    'unit.sessions': 'sessions',
     'kpi.sleepScore': 'Sleep Score',
     'kpi.eegAlpha': 'EEG Alpha',
     'kpi.waiting': 'Waiting for data',
     'kpi.noReadings': 'No readings recorded',
     'kpi.noSpo2': 'No SpO₂ readings',
-    'kpi.noBpSensor': 'No BP sensor connected',
     'kpi.noMuse': 'No Muse 2 session',
     'kpi.dailyAvg': 'Daily average · {date}',
     'kpi.overnightSummary': 'Overnight summary',
     'kpi.sleepHours': '{h}h total sleep',
-    'kpi.baseline': 'Baseline {sys}/{dia}',
     'status.noData': 'No data',
     'status.normal': 'Normal',
     'status.low': 'Low',
@@ -354,7 +358,7 @@ const I18N = {
     'insights.hr': '<strong>Heart Rate {hr} bpm ({st}):</strong> measured via {dev} at {ts}.',
     'insights.spo2': '<strong>SpO₂ {sp}% ({st}):</strong> spot reading via {dev} at {ts}.',
     'insights.archive': '<strong>Archive &amp; Coverage:</strong> {s3}/{total} sessions backed up to S3 gzip; {eeg} include Muse 2 EEG band summaries.',
-    'insights.unmeasured': '<strong>Unmeasured Signals:</strong> Blood pressure (no hardware) and HRV (H303 repeats RR at 2 Hz) are intentionally omitted to avoid fabricated data.',
+    'insights.unmeasured': '<strong>Unmeasured Signal:</strong> HRV (H303 repeats RR at 2 Hz) is intentionally omitted to avoid fabricated data.',
     'eeg.picker': 'Session:',
     'eeg.hrOnly': 'HR only',
     'eeg.seriesTitle': 'Overnight EEG Brainwaves',
@@ -434,7 +438,7 @@ const I18N = {
     'voice.welcome': 'Tap the microphone orb to ask about your latest readings.',
     'voice.hint1': '"What is my heart rate?"',
     'voice.hint2': '"What is my SpO2?"',
-    'voice.hint3': '"What is my blood pressure?"',
+    'voice.hint3': '"How is my EEG Alpha wave?"',
     'status.idle': 'Tap to start',
     'status.listening': 'Listening... go ahead',
     'status.thinking': 'Processing your question...',
@@ -1020,7 +1024,7 @@ function emptyVitals() {
     workout_sessions: [],
     activities: { active_minutes: 0, calories_burned_kcal: 0 },
     metadata: { date: '' },
-    daily_summary: { average_blood_pressure: {}, sleep_summary: {} },
+    daily_summary: { sleep_summary: {} },
   };
 }
 
@@ -1060,7 +1064,7 @@ async function loadAllData() {
       activities: { active_minutes: 0, calories_burned_kcal: 0 },
       metadata: { date: '' },
       ...rawVitals,
-      daily_summary: { average_blood_pressure: {}, sleep_summary: {}, ...rawVitals.daily_summary },
+      daily_summary: { sleep_summary: {}, ...rawVitals.daily_summary },
     };
 
     sessionsList = (Array.isArray(sessionsResp) ? sessionsResp : []).map(s => ({
@@ -1282,8 +1286,8 @@ function renderProfile() {
   document.getElementById('stat-bmi').textContent = d.calculated_metrics.bmi.toFixed(1);
   document.getElementById('stat-bmr').textContent = `${d.calculated_metrics.bmr_kcal} kcal`;
   document.getElementById('stat-maxhr').textContent = `${profileData.physiological_baselines.max_heart_rate} bpm`;
-  const bp = profileData.physiological_baselines.blood_pressure_baseline;
-  document.getElementById('stat-bp').textContent = `${bp.systolic}/${bp.diastolic}`;
+  const rhr = profileData.physiological_baselines.resting_heart_rate?.avg;
+  document.getElementById('stat-rhr').textContent = rhr ? `${rhr} bpm` : '—';
 }
 
 // ========== Overview Panel ==========
@@ -1342,19 +1346,32 @@ function renderOverview() {
     setPill(document.getElementById('ov-third-status'), 'neutral', t('status.noData'));
   }
 
-  // 4. Blood Pressure KPI
-  const bp = vitalsData.daily_summary?.average_blood_pressure || {};
-  if (bp.systolic && bp.diastolic) {
-    document.getElementById('ov-bp').textContent = `${bp.systolic}/${bp.diastolic}`;
-    document.getElementById('ov-bp-meta').textContent = t('kpi.baseline', {
-      sys: profileData?.physiological_baselines?.blood_pressure_baseline?.systolic,
-      dia: profileData?.physiological_baselines?.blood_pressure_baseline?.diastolic,
+  // 4. Health Score / Recorded Sessions KPI
+  const scoreVal = Number(
+    edgeAnalysis?.session_scores?.find(s => s.valid)?.score_vitals
+    || sessionData?.summary_insights?.overall_score
+    || 0
+  );
+  if (scoreVal > 0) {
+    document.getElementById('ov-score-label').textContent = t('kpi.healthScore');
+    document.getElementById('ov-score').textContent = Math.round(scoreVal);
+    document.getElementById('ov-score-unit').textContent = '/100';
+    document.getElementById('ov-score-meta').textContent = t('kpi.scoreMeta', {
+      ts: formatVNTime(sessionData?.metadata?.timestamp_start),
     });
-    setPill(document.getElementById('ov-bp-status'), 'normal', t('status.normal'));
+    const cls = scoreVal >= 75 ? 'normal' : (scoreVal >= 50 ? 'warning' : 'critical');
+    const lbl = scoreVal >= 75 ? t('status.good') : (scoreVal >= 50 ? t('status.fair') : t('status.low'));
+    setPill(document.getElementById('ov-score-status'), cls, lbl);
   } else {
-    document.getElementById('ov-bp').textContent = '—';
-    document.getElementById('ov-bp-meta').textContent = t('kpi.noBpSensor');
-    setPill(document.getElementById('ov-bp-status'), 'neutral', t('status.noSensor'));
+    document.getElementById('ov-score-label').textContent = t('kpi.sessionsCount');
+    document.getElementById('ov-score').textContent = sessionsList.length;
+    document.getElementById('ov-score-unit').textContent = t('unit.sessions');
+    document.getElementById('ov-score-meta').textContent = t('kpi.sessionsMeta');
+    setPill(
+      document.getElementById('ov-score-status'),
+      sessionsList.length > 0 ? 'info' : 'neutral',
+      sessionsList.length > 0 ? (isPiMode() ? 'Pi 4' : 'AWS') : t('status.noData')
+    );
   }
 
   renderHRDailyChart();
@@ -2362,11 +2379,9 @@ function buildSystemInstruction(lang = currentLang) {
       const s = vitalsData.daily_summary || {};
       const facts = [];
       if (s.resting_heart_rate_bpm) facts.push(`nhịp tim nghỉ ${s.resting_heart_rate_bpm} bpm`);
-      if (s.average_blood_pressure?.systolic) facts.push(`huyết áp trung bình ${s.average_blood_pressure.systolic}/${s.average_blood_pressure.diastolic} mmHg`);
       if (s.average_blood_oxygen_pct) facts.push(`SpO2 trung bình ${s.average_blood_oxygen_pct}%`);
       if (s.sleep_summary?.sleep_score) facts.push(`điểm giấc ngủ ${s.sleep_summary.sleep_score}/100 trong ${(s.sleep_summary.total_sleep_seconds / 3600).toFixed(1)} giờ`);
       if (vitalsData.activities?.active_minutes) facts.push(`${vitalsData.activities.active_minutes} phút vận động, ${vitalsData.activities.calories_burned_kcal} kcal`);
-      if (!s.average_blood_pressure?.systolic) prompt += 'Huyết áp: chưa đo.\n';
       if (!s.sleep_summary?.sleep_score) prompt += 'Giấc ngủ: chưa đo.\n';
       if (facts.length && vitalsData.metadata?.date) prompt += `Tổng hợp ngày ${vitalsData.metadata.date}: ${facts.join(', ')}.\n`;
     }
@@ -2398,11 +2413,9 @@ function buildSystemInstruction(lang = currentLang) {
     const s = vitalsData.daily_summary || {};
     const facts = [];
     if (s.resting_heart_rate_bpm) facts.push(`resting heart rate ${s.resting_heart_rate_bpm} bpm`);
-    if (s.average_blood_pressure?.systolic) facts.push(`average blood pressure ${s.average_blood_pressure.systolic}/${s.average_blood_pressure.diastolic} mmHg`);
     if (s.average_blood_oxygen_pct) facts.push(`average SpO2 ${s.average_blood_oxygen_pct}%`);
     if (s.sleep_summary?.sleep_score) facts.push(`sleep score ${s.sleep_summary.sleep_score}/100 over ${(s.sleep_summary.total_sleep_seconds / 3600).toFixed(1)} h`);
     if (vitalsData.activities?.active_minutes) facts.push(`${vitalsData.activities.active_minutes} active minutes, ${vitalsData.activities.calories_burned_kcal} kcal`);
-    if (!s.average_blood_pressure?.systolic) prompt += 'Blood pressure: not measured.\n';
     if (!s.sleep_summary?.sleep_score) prompt += 'Sleep: not measured.\n';
     if (facts.length && vitalsData.metadata?.date) prompt += `Daily summary for ${vitalsData.metadata.date}: ${facts.join(', ')}.\n`;
   }

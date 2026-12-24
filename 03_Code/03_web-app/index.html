@@ -138,8 +138,8 @@
               <span class="metric-val" id="stat-maxhr">—</span>
             </div>
             <div class="metric-cell">
-              <span class="metric-label" data-i18n="profile.bpRef">HA tham chiếu</span>
-              <span class="metric-val" id="stat-bp">—</span>
+              <span class="metric-label" data-i18n="profile.rhr">HR nghỉ TB</span>
+              <span class="metric-val" id="stat-rhr">—</span>
             </div>
           </div>
         </div>
@@ -285,24 +285,23 @@
                 <div class="kpi-meta" id="ov-third-meta">Đang chờ dữ liệu</div>
               </article>
 
-              <article class="kpi-card" id="stat-card-bp">
+              <article class="kpi-card" id="stat-card-score">
                 <div class="kpi-top">
                   <span class="kpi-title">
                     <span class="kpi-icon indigo" aria-hidden="true">
                       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m12 14 4-4"/>
-                        <path d="M3.34 19a10 10 0 1 1 17.32 0"/>
+                        <path d="M12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2z"/>
                       </svg>
                     </span>
-                    <span data-i18n="kpi.bp">Huyết áp</span>
+                    <span id="ov-score-label" data-i18n="kpi.healthScore">Điểm sức khỏe</span>
                   </span>
-                  <span class="status-pill neutral" id="ov-bp-status">—</span>
+                  <span class="status-pill neutral" id="ov-score-status">—</span>
                 </div>
                 <div class="kpi-value-row">
-                  <span class="kpi-value" id="ov-bp">—</span>
-                  <span class="kpi-unit">mmHg</span>
+                  <span class="kpi-value" id="ov-score">—</span>
+                  <span class="kpi-unit" id="ov-score-unit">/100</span>
                 </div>
-                <div class="kpi-meta" id="ov-bp-meta">Đang chờ dữ liệu</div>
+                <div class="kpi-meta" id="ov-score-meta">Đang chờ dữ liệu</div>
               </article>
             </div>
 
@@ -662,6 +661,6 @@
   </div>
 
   <script src="config.js"></script>
-  <script src="app.js?v=26"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>

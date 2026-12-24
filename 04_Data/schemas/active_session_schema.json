@@ -79,12 +79,6 @@
               "type": "string",
               "enum": ["muse2_ppg", "magene_h303"],
               "description": "H303 is preferred over Muse 2 PPG when both are connected"
-            },
-            "systolic_bp": {
-              "type": "integer"
-            },
-            "diastolic_bp": {
-              "type": "integer"
             }
           }
         },
@@ -214,12 +208,6 @@
             "type": "array",
             "items": { "type": "number" },
             "description": "Beat-to-beat intervals from H303 in this sample window"
-          },
-          "systolic": {
-            "type": "integer"
-          },
-          "diastolic": {
-            "type": "integer"
           }
         }
       }

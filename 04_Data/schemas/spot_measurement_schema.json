@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "SpotMeasurement",
-  "description": "One-off measurement taken on demand (Yuwell YX110 SpO2 fingertip reading, morning H303 resting HR, blood pressure). Stored in the AWS SpotMeasurements table.",
+  "description": "One-off measurement taken on demand (Yuwell YX110 SpO2 fingertip reading, morning H303 resting HR). Stored in the AWS SpotMeasurements table.",
   "type": "object",
   "required": ["measurement_id", "user_id", "timestamp", "type", "source_device"],
   "properties": {
@@ -18,7 +18,7 @@
     },
     "type": {
       "type": "string",
-      "enum": ["spo2", "resting_heart_rate", "blood_pressure"]
+      "enum": ["spo2", "resting_heart_rate"]
     },
     "source_device": {
       "type": "string",
@@ -37,12 +37,6 @@
     "hrv_ms": {
       "type": "number"
     },
-    "systolic": {
-      "type": "integer"
-    },
-    "diastolic": {
-      "type": "integer"
-    },
     "context": {
       "type": "string",
       "description": "Why the measurement was taken: morning, rest, post_workout, confirm_repeat, ..."
@@ -56,10 +50,6 @@
     {
       "if": { "properties": { "type": { "const": "resting_heart_rate" } } },
       "then": { "required": ["pulse_bpm"] }
-    },
-    {
-      "if": { "properties": { "type": { "const": "blood_pressure" } } },
-      "then": { "required": ["systolic", "diastolic"] }
     }
   ]
 }

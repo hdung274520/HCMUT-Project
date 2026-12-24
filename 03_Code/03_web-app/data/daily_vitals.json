@@ -8,10 +8,6 @@
   "daily_summary": {
     "resting_heart_rate_bpm": 64,
     "average_blood_oxygen_pct": 97.2,
-    "average_blood_pressure": {
-      "systolic": 120,
-      "diastolic": 78
-    },
     "sleep_summary": {
       "total_sleep_seconds": 27000,
       "sleep_score": 82

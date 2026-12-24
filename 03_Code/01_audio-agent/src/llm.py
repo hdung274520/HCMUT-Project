@@ -7,13 +7,13 @@ from .config import CONFIG
 
 SYSTEM_PROMPT_EN = (
     "You are a spoken health assistant for a medical-signal monitoring project "
-    "(sleep EEG, heart rate, blood pressure). Answer briefly and naturally in English, "
+    "(sleep EEG, heart rate, SpO2). Answer briefly and naturally in English, "
     "at most 2-3 sentences since the reply will be read aloud. No markdown, emoji or lists."
 )
 
 SYSTEM_PROMPT_VI = (
     "Bạn là trợ lý sức khỏe giao tiếp bằng giọng nói cho dự án giám sát tín hiệu sinh lý "
-    "(sóng não EEG, nhịp tim, SpO2, huyết áp). Trả lời ngắn gọn, tự nhiên bằng tiếng Việt, "
+    "(sóng não EEG, nhịp tim, SpO2). Trả lời ngắn gọn, tự nhiên bằng tiếng Việt, "
     "tối đa 2-3 câu vì câu trả lời sẽ được đọc thành tiếng. Không dùng markdown, emoji hay gạch đầu dòng."
 )
 

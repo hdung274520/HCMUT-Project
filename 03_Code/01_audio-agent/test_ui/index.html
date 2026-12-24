@@ -220,11 +220,9 @@ async function buildSystemInstruction() {
     ]);
     const d = profile.demographics, bl = profile.physiological_baselines;
     prompt += `User profile: ${d.age} years old, ${d.gender}, ${d.height_cm}cm, ${d.weight_kg}kg, `
-      + `BMI=${d.calculated_metrics.bmi}. Average resting heart rate=${bl.resting_heart_rate.avg}bpm, `
-      + `baseline blood pressure=${bl.blood_pressure_baseline.systolic}/${bl.blood_pressure_baseline.diastolic}mmHg.\n`;
+      + `BMI=${d.calculated_metrics.bmi}. Average resting heart rate=${bl.resting_heart_rate.avg}bpm.\n`;
     const s = vitals.daily_summary;
     prompt += `Today's vitals: resting heart rate=${s.resting_heart_rate_bpm}bpm, `
-      + `average blood pressure=${s.average_blood_pressure.systolic}/${s.average_blood_pressure.diastolic}mmHg, `
       + `sleep score=${s.sleep_summary.sleep_score}/100, sleep duration=${s.sleep_summary.total_sleep_hours}h.\n`;
     if (session?.summary_insights) {
       const ins = session.summary_insights;

@@ -101,7 +101,7 @@
           },
           "vital_type": {
             "type": "string",
-            "enum": ["heart_rate", "blood_pressure", "spo2", "sleep_apnea_indices"]
+            "enum": ["heart_rate", "spo2", "sleep_apnea_indices"]
           },
           "value": {
             "type": "number"
