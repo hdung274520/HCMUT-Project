@@ -79,4 +79,33 @@ ENABLE_VOICE=0 QUEUE_DB_PATH=~/sensors/gateway/queue.db python3 pi_server.py
 | `GET /api/devices` | Trạng thái kết nối trực tiếp của Muse 2, Magene H303, Yuwell YX110 |
 | `POST /api/devices/connect` | Bật/kết nối 1 hoặc nhiều cảm biến (`{"device": "h303"}` hoặc `{"devices": [...]}`) |
 | `POST /api/devices/disconnect` | Ngắt 1 cảm biến hoặc dừng & lưu phiên (`{"device": "all"}`) |
+| `POST /api/voice/toggle` | Bật/tắt Voice Agent cục bộ (`{"enabled": true/false}`, tắt sẽ giải phóng RAM Whisper/Piper/Ollama) |
+| `POST /api/system/restart` | Lưu phiên BLE đang chạy (nếu có) và gửi `SIGTERM` để `systemd` khởi động lại server |
 | `GET /api/config` & `WS /ws` | Tương thích trực tiếp với Voice Agent trong Web Dashboard (`503` nếu tắt Voice) |
+
+## Tự khởi động cùng Pi 4 (`systemd`, không cần mở CLI)
+
+```bash
+sudo tee /etc/systemd/system/pi-edge.service > /dev/null <<'EOF'
+[Unit]
+Description=Health Hub Raspberry Pi 4 All-in-One Edge Server
+After=network-online.target bluetooth.target ollama.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hdung274520
+WorkingDirectory=/home/hdung274520/HCMUT-Project/03_Code/05_pi-edge
+Environment=QUEUE_DB_PATH=/home/hdung274520/sensors/gateway/queue.db
+Environment=OLLAMA_KEEP_ALIVE=-1
+ExecStart=/home/hdung274520/HCMUT-Project/03_Code/05_pi-edge/venv/bin/python pi_server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now pi-edge.service
+```

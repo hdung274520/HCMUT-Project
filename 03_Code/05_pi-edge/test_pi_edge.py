@@ -282,6 +282,25 @@ class PiEdgeTests(unittest.TestCase):
             finally:
                 mgr.stop()
 
+    def test_voice_controller_toggle(self) -> None:
+        vc = ps.VoiceController(
+            initial_enabled=False,
+            ollama_host="http://127.0.0.1:1",
+            ollama_model="qwen2.5:0.5b",
+            loader=lambda: {"CONFIG": object()},
+        )
+        st = vc.status()
+        self.assertFalse(st["voice_enabled"])
+        self.assertFalse(st["voice_ready"])
+
+        st = vc.set_enabled(True)
+        self.assertTrue(st["voice_enabled"])
+        self.assertTrue(st["voice_ready"])
+
+        st = vc.set_enabled(False)
+        self.assertFalse(st["voice_enabled"])
+        self.assertFalse(st["voice_ready"])
+
 
 if __name__ == "__main__":
     unittest.main()

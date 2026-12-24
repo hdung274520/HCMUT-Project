@@ -14,15 +14,18 @@ from __future__ import annotations
 import asyncio
 import atexit
 import base64
+import gc
 import json
 import os
 import re
+import signal
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import urllib.request
 from collections import deque
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -338,6 +341,102 @@ class GatewayManager:
         self.disconnect(None)
 
 
+def _load_voice_mods() -> dict[str, Any]:
+    """Import lean Pi 4 Voice Agent modules on demand."""
+    _configure_pi_env()
+    if str(AUDIO_AGENT_DIR) not in sys.path:
+        sys.path.insert(0, str(AUDIO_AGENT_DIR))
+    from src.config import CONFIG, resolve_whisper_model
+    from src.llm import get_llm
+    from src.stt import get_stt
+    from src.tts import get_tts
+    from src.vad import TurnDetector
+
+    return {
+        "CONFIG": CONFIG,
+        "resolve_whisper_model": resolve_whisper_model,
+        "get_llm": get_llm,
+        "get_stt": get_stt,
+        "get_tts": get_tts,
+        "TurnDetector": TurnDetector,
+    }
+
+
+class VoiceController:
+    """Toggle local Voice Agent (Whisper + Piper + Ollama) on/off to free Pi 4 RAM."""
+
+    def __init__(
+        self,
+        initial_enabled: bool,
+        ollama_host: str,
+        ollama_model: str,
+        loader=None,
+    ) -> None:
+        self._lock = threading.Lock()
+        self.enabled = bool(initial_enabled)
+        self.ollama_host = ollama_host.rstrip("/")
+        self.ollama_model = ollama_model
+        self._loader = loader or _load_voice_mods
+        self.mods: dict[str, Any] = {}
+        self.last_error = ""
+        if self.enabled:
+            self._ensure_loaded_unlocked()
+
+    def _ensure_loaded_unlocked(self) -> bool:
+        if self.mods:
+            self.last_error = ""
+            return True
+        try:
+            self.mods = self._loader()
+            self.last_error = ""
+            return bool(self.mods)
+        except Exception as exc:
+            self.mods = {}
+            self.last_error = str(exc)
+            print(f"[pi_server] Voice Agent disabled (missing deps: {exc})", flush=True)
+            return False
+
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "voice_enabled": self.enabled,
+                "voice_ready": bool(self.enabled and self.mods),
+                "voice_error": self.last_error,
+            }
+
+    def set_enabled(self, enabled: bool) -> dict[str, Any]:
+        with self._lock:
+            if enabled:
+                if not self._ensure_loaded_unlocked():
+                    raise RuntimeError(self.last_error or "voice dependencies missing")
+                self.enabled = True
+                return {
+                    "voice_enabled": True,
+                    "voice_ready": bool(self.mods),
+                    "voice_error": self.last_error,
+                }
+            self.enabled = False
+            for mod_name, cache_attr in (("src.stt", "_WHISPER_CACHE"), ("src.tts", "_PIPER_CACHE")):
+                mod = sys.modules.get(mod_name)
+                cache = getattr(mod, cache_attr, None) if mod else None
+                if isinstance(cache, dict):
+                    cache.clear()
+            gc.collect()
+        # Best-effort unload of Ollama weights from RAM when Voice Agent is turned off.
+        try:
+            req = urllib.request.Request(
+                f"{self.ollama_host}/api/generate",
+                data=json.dumps({"model": self.ollama_model, "keep_alive": 0}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=2.0):
+                pass
+        except Exception:
+            pass
+        return self.status()
+
+
 def build_dynamic_config_js(
     aws_api_url: str | None = None,
     aws_agent_url: str | None = None,
@@ -622,28 +721,8 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
         if enable_voice is not None
         else os.environ.get("ENABLE_VOICE", "1").strip() != "0"
     )
-    voice_mods: dict[str, Any] = {}
-    if want_voice:
-        _configure_pi_env()
-        if str(AUDIO_AGENT_DIR) not in sys.path:
-            sys.path.insert(0, str(AUDIO_AGENT_DIR))
-        try:
-            from src.config import CONFIG, resolve_whisper_model
-            from src.llm import get_llm
-            from src.stt import get_stt
-            from src.tts import get_tts
-            from src.vad import TurnDetector
-
-            voice_mods = {
-                "CONFIG": CONFIG,
-                "resolve_whisper_model": resolve_whisper_model,
-                "get_llm": get_llm,
-                "get_stt": get_stt,
-                "get_tts": get_tts,
-                "TurnDetector": TurnDetector,
-            }
-        except Exception as exc:
-            print(f"[pi_server] Voice Agent disabled (missing deps: {exc})", flush=True)
+    voice_ctrl = VoiceController(want_voice, ollama_host, ollama_model)
+    active_ws: set[WebSocket] = set()
 
     app = FastAPI(title="Health Hub — Raspberry Pi 4 All-in-One Edge")
     app.add_middleware(
@@ -701,19 +780,51 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
+        vs = voice_ctrl.status()
         return {
             "mode": "pi4-edge",
             "queue_db": str(resolved_db),
             "queue_exists": resolved_db.exists(),
             "sessions": len(read_sessions(resolved_db, limit=200)),
             "measurements": len(read_measurements(resolved_db, limit=2000)),
-            "voice_enabled": want_voice,
-            "voice_ready": bool(voice_mods),
+            "voice_enabled": vs["voice_enabled"],
+            "voice_ready": vs["voice_ready"],
             "ollama_host": ollama_host,
             "ollama_model": ollama_model,
             "chronos_available": chronos_available(),
             "gateway_running": gateway_mgr.status()["running"],
         }
+
+    @app.post("/api/voice/toggle")
+    async def toggle_voice(request: Request) -> dict[str, Any]:
+        _check_origin_if_present(request)
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="invalid JSON body")
+        enabled = body.get("enabled")
+        if not isinstance(enabled, bool):
+            raise HTTPException(status_code=400, detail="expected boolean 'enabled'")
+        try:
+            st = await asyncio.to_thread(voice_ctrl.set_enabled, enabled)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+        if not enabled:
+            for ws_conn in list(active_ws):
+                try:
+                    await ws_conn.close(code=1012)
+                except Exception:
+                    pass
+        return st
+
+    @app.post("/api/system/restart")
+    async def restart_server(request: Request) -> dict[str, Any]:
+        _check_origin_if_present(request)
+        await asyncio.to_thread(gateway_mgr.stop)
+        timer = threading.Timer(0.35, lambda: os.kill(os.getpid(), signal.SIGTERM))
+        timer.daemon = True
+        timer.start()
+        return {"status": "restarting"}
 
     def _check_origin_if_present(request: Request) -> None:
         origin = request.headers.get("origin")
@@ -802,9 +913,10 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
 
     @app.get("/api/config")
     def voice_config():
-        if not voice_mods:
+        vs = voice_ctrl.status()
+        if not vs["voice_ready"]:
             return JSONResponse(status_code=503, content={"error": "voice agent not ready on Pi 4"})
-        cfg = voice_mods["CONFIG"]
+        cfg = voice_ctrl.mods["CONFIG"]
         return {
             "mode": cfg.mode,
             "language": cfg.language,
@@ -831,14 +943,16 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
         lang: str | None = None,
         stt_model: str | None = None,
     ) -> None:
-        if not voice_mods:
+        if not (voice_ctrl.enabled and voice_ctrl.mods):
             await ws.close(code=1013)
             return
+        voice_mods = voice_ctrl.mods
         ws_host = ws.headers.get("x-forwarded-host") or ws.headers.get("host")
         if not origin_allowed(ws.headers.get("origin"), ws_host, allowed_origins):
             await ws.close(code=1008)
             return
         await ws.accept()
+        active_ws.add(ws)
 
         cfg = voice_mods["CONFIG"]
         sel_lang = lang if lang in ("en", "vi") else cfg.language
@@ -933,6 +1047,7 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
             except Exception:
                 pass
         finally:
+            active_ws.discard(ws)
             if task and not task.done():
                 task.cancel()
 

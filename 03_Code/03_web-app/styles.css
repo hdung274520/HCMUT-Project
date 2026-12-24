@@ -671,6 +671,54 @@ code {
 .sync-dot.demo { background: #f59e0b; }
 .sync-dot.error { background: #ef4444; }
 
+.pi-power-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.pi-ctrl-btn {
+  height: 30px;
+  padding: 0 7px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.pi-ctrl-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.pi-ctrl-btn.is-on {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  border-color: var(--ok-border);
+}
+
+.pi-ctrl-btn.danger:hover:not(:disabled) {
+  background: var(--crit-bg);
+  color: var(--crit-text);
+  border-color: var(--crit-border);
+}
+
+.pi-ctrl-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .btn-secondary {
   width: 100%;
   height: 36px;

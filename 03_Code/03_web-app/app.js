@@ -50,6 +50,11 @@ const I18N = {
     'sync.error': 'Lỗi kết nối',
     'sync.piError': 'Không kết nối được Pi 4',
     'sync.refresh': 'Làm mới',
+    'pi.voiceOn': 'Voice: Bật',
+    'pi.voiceOff': 'Voice: Tắt',
+    'pi.restart': 'Restart Pi',
+    'pi.restarting': 'Đang khởi động lại Pi 4...',
+    'pi.confirmRestart': 'Khởi động lại server Pi 4? (Phiên đo đang chạy sẽ được lưu trước khi restart.)',
     'mode.cfgTitle': 'Cấu hình địa chỉ Pi 4 (hiện tại: {url})',
     'mode.promptUrl': 'Nhập URL HTTPS/HTTP của Raspberry Pi 4 (để trống để dùng mặc định: {def}):',
     'mode.sameOrigin': 'cùng máy chủ hiện tại',
@@ -274,6 +279,11 @@ const I18N = {
     'sync.error': 'Connection error',
     'sync.piError': 'Pi 4 unreachable',
     'sync.refresh': 'Refresh',
+    'pi.voiceOn': 'Voice: On',
+    'pi.voiceOff': 'Voice: Off',
+    'pi.restart': 'Restart Pi',
+    'pi.restarting': 'Restarting Pi 4...',
+    'pi.confirmRestart': 'Restart Pi 4 server? (Any active recording will be saved first.)',
     'mode.cfgTitle': 'Configure Pi 4 URL (current: {url})',
     'mode.promptUrl': 'Enter Raspberry Pi 4 HTTPS/HTTP URL (leave blank for default: {def}):',
     'mode.sameOrigin': 'current host',
@@ -500,6 +510,8 @@ let alertsData = null;
 let latestData = null;
 let edgeAnalysis = null;
 let deviceStatus = null;
+let piHealth = null;
+let piCtrlBusy = false;
 let devicePollTimer = null;
 let lastLiveRefreshAt = 0;
 let deviceBusy = new Set();
@@ -680,6 +692,7 @@ function applyLanguage(lang, rerender = true) {
   panelHeading.textContent = t(`nav.${activePanel}`);
   updateModeToggleUI();
   updateStatusLabels();
+  updatePiPowerControls();
   renderChatWelcome();
   if (!agentRunning) statusText.textContent = t('status.idle');
   setConnectionBadge(agentRunning);
@@ -762,6 +775,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
   document.getElementById('btn-dev-toggle-all')?.addEventListener('click', toggleAllDevices);
+  document.getElementById('btn-pi-voice-toggle')?.addEventListener('click', togglePiVoice);
+  document.getElementById('btn-pi-restart')?.addEventListener('click', restartPiServer);
 
   document.getElementById('pi-url-btn')?.addEventListener('click', () => {
     const defLabel = DEFAULT_PI_URL || t('mode.sameOrigin');
@@ -978,6 +993,88 @@ function setVoiceButtonVisible(visible) {
   }
 }
 
+function updatePiPowerControls() {
+  const wrap = document.getElementById('pi-power-controls');
+  const voiceBtn = document.getElementById('btn-pi-voice-toggle');
+  const voiceLbl = document.getElementById('btn-pi-voice-label');
+  const restartBtn = document.getElementById('btn-pi-restart');
+  if (!wrap) return;
+  const show = isPiMode() && loadState === 'online' && Boolean(piHealth);
+  wrap.hidden = !show;
+  if (!show) return;
+  const isOn = Boolean(piHealth.voice_ready);
+  if (voiceBtn) {
+    voiceBtn.classList.toggle('is-on', isOn);
+    voiceBtn.setAttribute('aria-pressed', String(isOn));
+    voiceBtn.disabled = piCtrlBusy;
+  }
+  if (voiceLbl) voiceLbl.textContent = t(isOn ? 'pi.voiceOn' : 'pi.voiceOff');
+  if (restartBtn) restartBtn.disabled = piCtrlBusy;
+}
+
+async function togglePiVoice() {
+  if (!isPiMode() || piCtrlBusy || !piHealth) return;
+  const target = !piHealth.voice_ready;
+  piCtrlBusy = true;
+  updatePiPowerControls();
+  try {
+    const res = await postApi('/api/voice/toggle', { enabled: target }, 25000);
+    piHealth.voice_enabled = res.voice_enabled;
+    piHealth.voice_ready = res.voice_ready;
+    if (res.voice_ready) {
+      voiceOff = false;
+      setVoiceButtonVisible(true);
+    } else {
+      if (agentRunning) stopAgent();
+      voiceOff = true;
+      setVoiceButtonVisible(false);
+    }
+    updateStatusLabels();
+  } catch (e) {
+    console.error('Voice toggle failed:', e);
+    const hint = document.getElementById('sensor-hint');
+    if (hint) {
+      hint.hidden = false;
+      hint.textContent = e.message;
+    }
+  } finally {
+    piCtrlBusy = false;
+    updatePiPowerControls();
+  }
+}
+
+async function restartPiServer() {
+  if (!isPiMode() || piCtrlBusy) return;
+  if (!window.confirm(t('pi.confirmRestart'))) return;
+  if (agentRunning) stopAgent();
+  stopDevicePolling();
+  piCtrlBusy = true;
+  updatePiPowerControls();
+  const syncText = document.getElementById('sync-text');
+  if (syncText) syncText.textContent = t('pi.restarting');
+  try {
+    await postApi('/api/system/restart', {}, 5000);
+  } catch (_) {
+    /* server may close socket while exiting for systemd restart */
+  }
+  let back = false;
+  for (let i = 0; i < 16; i++) {
+    await new Promise(r => setTimeout(r, 1500));
+    try {
+      await api('/api/health', 2500);
+      back = true;
+      break;
+    } catch (_) { /* still restarting */ }
+  }
+  piCtrlBusy = false;
+  if (back) await refreshAfterSessionStop();
+  else {
+    loadState = 'error';
+    updateStatusLabels();
+    updatePiPowerControls();
+  }
+}
+
 function updateModeToggleUI() {
   const wrap = document.getElementById('mode-toggle');
   if (!wrap) return;
@@ -1001,6 +1098,8 @@ async function switchBackendMode(nextMode, force = false) {
   if (agentRunning) stopAgent();
   stopDevicePolling();
   deviceStatus = null;
+  piHealth = null;
+  piCtrlBusy = false;
   deviceBusy.clear();
   backendMode = target;
   try { localStorage.setItem('health_dashboard_mode', backendMode); } catch (_) { /* ignore */ }
@@ -1010,6 +1109,7 @@ async function switchBackendMode(nextMode, force = false) {
   loadState = 'loading';
   updateModeToggleUI();
   updateStatusLabels();
+  updatePiPowerControls();
   await loadAllData();
   renderProfile();
   updateConnectedSensors();
@@ -1042,7 +1142,7 @@ async function loadAllData() {
   const seq = ++loadSeq;
   const piMode = isPiMode();
   try {
-    const [profile, vitals, sessionsResp, measurementsResp, alerts, latest, analysisResp, _health, devStatusResp] = await Promise.all([
+    const [profile, vitals, sessionsResp, measurementsResp, alerts, latest, analysisResp, healthResp, devStatusResp] = await Promise.all([
       fetch('data/user_profile.json').then(r => r.json()),
       DEMO ? fetch('data/daily_vitals.json').then(r => r.json()) : api('/vitals/daily').catch(() => null),
       DEMO ? fetch('data/active_session.json').then(r => r.json()).then(s => [s]) : api('/sessions?limit=10'),
@@ -1082,12 +1182,14 @@ async function loadAllData() {
     alertsData = alerts;
     latestData = latest;
     edgeAnalysis = analysisResp;
+    piHealth = healthResp;
     deviceStatus = devStatusResp;
     if (piMode && deviceStatus?.running) startDevicePolling();
     else stopDevicePolling();
 
     loadState = DEMO ? 'demo' : 'online';
     updateStatusLabels();
+    updatePiPowerControls();
 
     const agentBase = getAgentBase();
     if (agentBase) {
@@ -1120,12 +1222,14 @@ async function loadAllData() {
     recentMeasurements = [];
     latestData = null;
     edgeAnalysis = null;
+    piHealth = null;
     deviceStatus = null;
     stopDevicePolling();
     setVoiceButtonVisible(false);
     voiceOff = true;
     loadState = 'error';
     updateStatusLabels();
+    updatePiPowerControls();
   }
 }
 
