@@ -84,11 +84,11 @@ Báo cáo gồm bốn chương: tổng quan đề tài; cơ sở lý thuyết; t
 
 \cleardoublepage
 \chapter*{Lời cảm ơn}
-Lời đầu tiên, em xin gửi lời cảm ơn chân thành đến thầy \textbf{Nguyễn Lý Thiên Trường} đã tận tình hướng dẫn, góp ý về kiến trúc hệ thống, quy trình kiểm chứng thực nghiệm và phương pháp tiếp cận bài toán phát hiện bất thường, đánh giá chất lượng phiên đo trong suốt quá trình thực hiện Đồ án 2.
+Em xin gửi lời cảm ơn đến thầy \textbf{Nguyễn Lý Thiên Trường} đã hướng dẫn, góp ý về kiến trúc hệ thống, quy trình thực nghiệm và cách tiếp cận bài toán phát hiện bất thường, đánh giá phiên đo trong suốt quá trình thực hiện Đồ án 2.
 
-Em cũng xin cảm ơn quý thầy cô Trường Đại học Bách khoa -- ĐHQG TP.HCM đã trang bị những kiến thức nền tảng vững chắc về xử lý tín hiệu số, hệ thống nhúng, mạng truyền thông và kỹ thuật phần mềm để hoàn thành đề tài này.
+Em cũng xin cảm ơn quý thầy cô Trường Đại học Bách khoa -- ĐHQG TP.HCM đã giảng dạy các kiến thức nền tảng về xử lý tín hiệu số, hệ thống nhúng, mạng truyền thông và kỹ thuật phần mềm giúp em hoàn thành đề tài này.
 
-Mặc dù đã nỗ lực hoàn thiện và kiểm thử thực tế trên phần cứng thật, đồ án khó tránh khỏi những hạn chế nhất định do điều kiện thiết bị và thời gian có hạn. Rất mong nhận được những ý kiến đóng góp quý báu từ quý thầy cô để hệ thống được cải thiện tốt hơn trong các giai đoạn tiếp theo.
+Do hạn chế về thiết bị và thời gian thực hiện, đồ án khó tránh khỏi thiếu sót. Em rất mong nhận được góp ý từ quý thầy cô để hoàn thiện hệ thống trong giai đoạn tiếp theo.
 
 \cleardoublepage
 \chapter*{Tóm tắt}
@@ -184,8 +184,8 @@ Từ các yêu cầu thực tiễn đó, đề tài \textit{``Xây dựng hệ t
 Hệ thống hướng đến các mục tiêu kỹ thuật chính sau:
 \begin{enumerate}
   \item Thu nhận đồng thời và ổn định dữ liệu qua Bluetooth Low Energy (BLE) từ ba thiết bị đeo thương mại: \textbf{Muse 2} (EEG 4 kênh, PPG, IMU), \textbf{Magene H303} (ECG nhịp tim và khoảng R--R) và \textbf{Yuwell YX110} (\spo{} và nhịp mạch theo lần đo).
-  \item Xử lý tín hiệu số tại biên để trích xuất vector 72 đặc trưng EEG, ước lượng nhịp tim từ PPG có lọc ngoại lai, kiểm chứng chất lượng tín hiệu sinh lý và lưu trữ bền vững theo hợp đồng dữ liệu JSON Schema thống nhất.
-  \item Thiết kế và triển khai \textbf{pipeline chính (All-in-One trên Raspberry Pi 4)} tích hợp trọn vẹn thu nhận BLE, cơ sở dữ liệu cục bộ SQLite, máy chủ API, Web Dashboard song ngữ Việt -- Anh, mô-đun phát hiện bất thường, tính điểm tổng hợp phiên đo (\code{overall\_score}) và trợ lý giọng nói/văn bản cục bộ không phụ thuộc AWS.
+  \item Xử lý tín hiệu số tại biên để trích xuất vector 72 đặc trưng EEG, ước lượng nhịp tim từ PPG có lọc ngoại lai, kiểm chứng chất lượng tín hiệu sinh lý và lưu trữ ổn định theo định dạng JSON Schema thống nhất.
+  \item Thiết kế và triển khai \textbf{pipeline chính (All-in-One trên Raspberry Pi 4)} tích hợp thu nhận BLE, cơ sở dữ liệu cục bộ SQLite, máy chủ API, Web Dashboard song ngữ Việt -- Anh, mô-đun phát hiện bất thường, thử nghiệm tính điểm phiên đo (\code{overall\_score}) và trợ lý giọng nói/văn bản cục bộ không phụ thuộc AWS.
   \item Xây dựng và kiểm chứng \textbf{pipeline mở rộng (Cloud AWS và EC2)} phục vụ đồng bộ dữ liệu có hàng đợi chịu lỗi mạng, lưu trữ dữ liệu thô nén trên S3, tổng hợp chỉ số hằng đêm, Web Dashboard công khai và trợ lý giọng nói sử dụng Docker cùng Tailscale Funnel.
   \item Đánh giá định lượng các mô hình phát hiện bất thường chuỗi thời gian, mô hình ngôn ngữ lớn (LLM) mở cho báo cáo tự động, độ trễ phản hồi trợ lý giọng nói và khả năng chống bịa số liệu sinh lý.
 \end{enumerate}
@@ -267,10 +267,10 @@ Khi nhiều thiết bị đeo cùng cung cấp một chỉ số sinh lý trong c
 
 \subsection{Quá trình tiến hóa của kiến trúc hệ thống}
 
-Trong giai đoạn đầu (Hè 2026), thiết kế ban đầu dự kiến sử dụng đồng hồ thông minh, Google Health Connect, thư viện BrainFlow, AWS IoT Core MQTT và dịch vụ giọng nói đám mây. Qua quá trình khảo sát phần cứng và triển khai theo phương pháp ``lát cắt dọc nhỏ nhất'' từ tháng 9 đến tháng 12/2026, kiến trúc được tinh gọn qua hai cột mốc quan trọng:
+Trong giai đoạn đầu (Hè 2026), thiết kế ban đầu dự kiến sử dụng đồng hồ thông minh, Google Health Connect, thư viện BrainFlow, AWS IoT Core MQTT và dịch vụ giọng nói đám mây. Qua quá trình khảo sát phần cứng và triển khai cuốn chiếu từng luồng đầu-cuối từ tháng 9 đến tháng 12/2026, kiến trúc được tinh gọn qua hai cột mốc quan trọng:
 \begin{itemize}
   \item \textbf{Giai đoạn Cloud AWS (Tuần 45--48):} thay đồng hồ thông minh bằng H303 và YX110; thay BrainFlow bằng \code{bleak} và bộ giải mã thuần Python để tránh biên dịch C++ trên ARM64; lược bỏ MQTT và các bảng DynamoDB dư thừa; hoàn tất luồng dữ liệu đầu-cuối từ cảm biến $\rightarrow$ Pi 4 $\rightarrow$ AWS (API Gateway, Lambda, DynamoDB, S3) $\rightarrow$ Web Dashboard (GitHub Pages) $\rightarrow$ Voice Agent trên EC2.
-  \item \textbf{Giai đoạn All-in-One trên Raspberry Pi 4 (hiện tại -- kiến trúc chính):} đóng gói toàn bộ API cục bộ, Web Dashboard song ngữ VI/EN, mô-đun phát hiện bất thường và tính điểm \code{health\_analyzer.py}, điều khiển kết nối BLE trực tiếp trên web và trợ lý giọng nói/văn bản cục bộ vào \code{03\_Code/05\_pi-edge/}. Kiến trúc này cho phép hệ thống vận hành hoàn chỉnh chỉ với một bo mạch Raspberry Pi 4 mà không bắt buộc kết nối AWS hay EC2, đồng thời vẫn giữ nguyên khả năng đồng bộ song song lên đám mây.
+  \item \textbf{Giai đoạn All-in-One trên Raspberry Pi 4 (hiện tại -- kiến trúc chính):} đóng gói toàn bộ API cục bộ, Web Dashboard song ngữ VI/EN, mô-đun phát hiện bất thường và tính điểm \code{health\_analyzer.py}, điều khiển kết nối BLE trực tiếp trên web và trợ lý giọng nói/văn bản cục bộ vào \code{03\_Code/05\_pi-edge/}. Kiến trúc này cho phép hệ thống vận hành độc lập chỉ với một bo mạch Raspberry Pi 4 mà không bắt buộc kết nối AWS hay EC2, đồng thời vẫn giữ nguyên khả năng đồng bộ song song lên đám mây.
 \end{itemize}
 
 \subsection{Bố cục báo cáo}
@@ -608,7 +608,7 @@ Cả hai pipeline dùng chung một kiến trúc trợ lý: mô hình mã nguồ
 \begin{itemize}
   \item \textbf{STT (\code{faster-whisper}):} suy luận lượng tử hóa \code{int8} trên CPU bằng CTranslate2; bổ sung gợi ý từ chuyên ngành (\code{initial\_prompt}) để nhận dạng thuật ngữ \textit{SpO2, nhịp tim, EEG} và giải mã tham lam (\code{beam\_size = 1}) để giảm thời gian tính toán.
   \item \textbf{LLM (\code{Ollama + Qwen2.5}):} nhận dữ liệu sinh lý thông qua \textit{system prompt} dạng liệt kê tường minh từng sự thật (\textbf{Prompt B}) thay vì chỉ dặn quy tắc chung, giúp mô hình cỡ nhỏ tuân thủ số liệu thực tế và hạn chế tối đa hiện tượng bịa số (\textit{hallucination}). Tham số \code{OLLAMA\_KEEP\_ALIVE=-1} giữ mô hình thường trực trong RAM để tránh độ trễ nạp lại.
-  \item \textbf{TTS (\code{Piper ONNX}):} tổng hợp giọng nói ngoại tuyến siêu nhẹ qua ONNX Runtime với hai gói giọng \code{vi\_VN-vais1000-medium} (tiếng Việt) và \code{en\_US-amy-medium} (tiếng Anh).
+  \item \textbf{TTS (\code{Piper ONNX}):} tổng hợp giọng nói ngoại tuyến nhẹ (khoảng 120~MB RAM) qua ONNX Runtime với hai gói giọng \code{vi\_VN-vais1000-medium} (tiếng Việt) và \code{en\_US-amy-medium} (tiếng Anh).
 \end{itemize}
 
 Hai pipeline khác nhau ở nơi chạy và cỡ mô hình (Bảng~\ref{tab:voice-pipelines}): Pi~4 ưu tiên tiết kiệm RAM và chạy độc lập, còn EC2 dùng mô hình lớn hơn và truy cập được qua Internet.
@@ -741,7 +741,7 @@ Trên Raspberry Pi 4, Wi-Fi và Bluetooth dùng chung chip combo \code{BCM43455}
   \end{tabularx}
 \end{table}
 
-Kết quả khẳng định chip combo Wi-Fi/BLE tích hợp của Raspberry Pi 4 vận hành ổn định hơn cả bộ thu của PC đối chứng, đủ đáp ứng ba thiết bị đồng thời mà không cần USB Bluetooth mở rộng.
+Kết quả cho thấy chip combo Wi-Fi/BLE tích hợp của Raspberry Pi 4 vận hành ổn định hơn bộ thu trên PC đối chứng trong phiên đo này, đáp ứng được ba thiết bị đồng thời mà không cần thêm USB Bluetooth.
 
 \subsubsection{Kiểm chứng tín hiệu EEG và so sánh nhịp tim ba thiết bị}
 
@@ -766,7 +766,7 @@ Quy trình thực nghiệm diễn ra như sau: người dùng nghỉ 1 phút, sa
   \label{fig:alpha-psd}
 \end{figure}
 
-Tỷ lệ trên được tính từ công suất Alpha tương đối (8--12~Hz chia cho 1--40~Hz, Welch PSD cửa sổ 4~s) của từng pha, bỏ 10~s đầu sau mỗi lần chuyển pha, rồi lấy trung bình hai pha cùng loại. Đỉnh Alpha quanh 11~Hz tăng mạnh rõ rệt chỉ ở hai kênh sau tai (\code{TP9}: 3,17$\times$; \code{TP10}: 2,47$\times$) và không tăng ở hai kênh trán (\code{AF7}, \code{AF8}), hoàn toàn phù hợp với phân bố sinh lý học vùng chẩm sau (\textit{hiệu ứng Berger}).
+Tỷ lệ trên được tính từ công suất Alpha tương đối (8--12~Hz chia cho 1--40~Hz, Welch PSD cửa sổ 4~s) của từng pha, bỏ 10~s đầu sau mỗi lần chuyển pha, rồi lấy trung bình hai pha cùng loại. Đỉnh Alpha quanh 11~Hz tăng mạnh rõ rệt chỉ ở hai kênh sau tai (\code{TP9}: 3,17$\times$; \code{TP10}: 2,47$\times$) và không tăng ở hai kênh trán (\code{AF7}, \code{AF8}), phù hợp với phân bố sinh lý học vùng chẩm sau (\textit{hiệu ứng Berger}).
 
 Cùng phiên đo ngày 28/10/2026, nhịp tim trung bình của ba thiết bị qua từng giai đoạn được trình bày ở Bảng~\ref{tab:hr-compare} và Hình~\ref{fig:hr-compare}. H303 và YX110 bám sát nhau với độ lệch dưới 0,3~BPM, trong khi PPG của Muse 2 xuất hiện đoạn lệch hơn 20~BPM (mở mắt 1), qua đó củng cố quy tắc chọn \code{magene\_h303} làm nguồn nhịp tim chính.
 
@@ -950,7 +950,7 @@ Bảng~\ref{tab:score-eval} trình bày kết quả tính thử hai phương án
 
 \subsection{Trợ lý giọng nói và chat văn bản cục bộ trên Pi 4}
 
-Để chạy mượt STT, LLM và TTS đồng thời trên bốn nhân Cortex-A72 với 4~GB RAM mà không tràn bộ nhớ swap, hàm \code{\_configure\_pi\_env()} trong \code{pi\_server.py} áp dụng các tinh chỉnh chuyên biệt cho thiết bị biên:
+Để chạy đồng thời STT, LLM và TTS trên bốn nhân Cortex-A72 với 4~GB RAM mà không tràn bộ nhớ swap, hàm \code{\_configure\_pi\_env()} trong \code{pi\_server.py} áp dụng các thiết lập giảm tải sau:
 \begin{itemize}
   \item \textbf{STT (\code{faster-whisper tiny}, \code{int8}, \code{beam\_size=1}, 3 luồng):} tắt bộ lọc Silero VAD nội bộ (\fpath{WHISPER_VAD_FILTER=0}) do server đã chạy WebRTC VAD trước đó; bật \fpath{WHISPER_SINGLE_TEMP=1} (\fpath{temperature=0.0}) nhằm loại bỏ vòng lặp thử lại 6 mức nhiệt độ mặc định của Whisper trên CPU yếu; cắt giới hạn đoạn âm thanh tối đa 15~s và nới ngưỡng nhận dạng phù hợp cho tiếng Việt và mô hình \code{tiny} (\fpath{avg_logprob} $\ge -1{,}8$, \fpath{no_speech_prob} $\le 0{,}75$).
   \item \textbf{LLM (\code{Ollama qwen2.5:0.5b}, lượng tử hóa Q4\_K\_M):} giữ thường trực trong RAM (\fpath{OLLAMA_KEEP_ALIVE=-1}), giới hạn độ dài sinh (\fpath{OLLAMA_NUM_PREDICT=96}), thu gọn cửa sổ ngữ cảnh (\fpath{OLLAMA_NUM_CTX=1024}), đặt \code{temperature=0.2} và chỉ giữ system prompt cùng 6 tin nhắn gần nhất (khoảng 3 lượt hỏi đáp).
@@ -980,12 +980,12 @@ Bảng~\ref{tab:pi-ram-budget} tổng hợp ngân sách RAM và độ trễ ư�
 
 \subsection{Giao diện Web Dashboard hợp nhất}
 
-Giao diện người dùng tại \fpath{03_Code/03_web-app/} được viết bằng HTML/CSS/JS thuần (không cần bước build), phục vụ đồng nhất cho cả pipeline All-in-One Pi 4 lẫn GitHub Pages. Các đặc điểm thiết kế nổi bật gồm:
+Giao diện người dùng tại \fpath{03_Code/03_web-app/} được viết bằng HTML/CSS/JS thuần (không cần bước build), phục vụ đồng nhất cho cả pipeline All-in-One Pi 4 lẫn GitHub Pages. Các thành phần chính gồm:
 \begin{itemize}
   \item \textbf{Năm không gian làm việc:} \textit{Tổng quan} (chỉ số nhanh, trạng thái hệ thống và điều khiển cảm biến BLE trực tiếp trên Pi 4), \textit{ECG} (chi tiết nhịp tim từ Magene H303 và lịch sử phiên), \textit{EEG \& Giấc ngủ} (công suất các dải sóng $\delta, \theta, \alpha, \beta$ và ghi chú giới hạn giấc ngủ), \textit{Sinh hiệu} (\spo{} và nhịp mạch YX110 theo phiên đang chọn) và \textit{Cảnh báo} (kết quả bất thường và báo cáo).
   \item \textbf{Xem theo từng phiên đo:} ba thẻ \textit{ECG}, \textit{EEG} và \textit{Sinh hiệu} dùng chung bộ chọn phiên, hiển thị kết quả của phiên được chọn thay vì số tổng hợp.
   \item \textbf{So sánh với mức thường của người dùng:} nhịp tim, \spo{} và bốn dải EEG của phiên đang chọn được so với trung bình các phiên trước đó (cần ít nhất 2 giá trị, trong 10 phiên gần nhất được tải về). Giao diện chỉ nêu số và độ chênh, không kết luận trạng thái.
-  \item \textbf{Song ngữ và chủ đề giao diện:} hỗ trợ chuyển đổi tiếng Việt/tiếng Anh (mặc định tiếng Việt) đồng bộ sang system prompt và ngôn ngữ của trợ lý; hỗ trợ chế độ Sáng/Tối theo phong cách bảng điều khiển theo dõi lâm sàng.
+  \item \textbf{Song ngữ và chủ đề giao diện:} hỗ trợ chuyển đổi tiếng Việt/tiếng Anh (mặc định tiếng Việt) đồng bộ sang system prompt và ngôn ngữ của trợ lý; hỗ trợ chế độ Sáng/Tối.
   \item \textbf{Minh bạch dữ liệu thực tế:} tự gắn nhãn \code{DEMO DATA} khi thiếu \code{API\_URL}, ẩn nút micro khi \code{/api/config} không phản hồi, ẩn HRV thành \code{--} do lỗi lặp R--R ở 2~Hz của H303 và loại bỏ hoàn toàn thẻ huyết áp.
 \end{itemize}
 
@@ -1100,7 +1100,7 @@ Thử nghiệm trực tiếp trên EC2 với ba câu hỏi (nhịp tim đúng: 7
   \end{tabularx}
 \end{table}
 
-Cách viết prompt ảnh hưởng mạnh hơn cả kích thước mô hình: tổ hợp \textbf{\code{qwen2.5:1.5b} + Prompt B} đạt tuyệt đối 9/9 lần đúng và không bịa số đo huyết áp.
+Cách viết prompt ảnh hưởng mạnh hơn cả kích thước mô hình: tổ hợp \textbf{\code{qwen2.5:1.5b} + Prompt B} đạt 9/9 lần đúng và không bịa số đo huyết áp.
 
 \subsubsection{Đánh giá thời gian phản hồi STT -- LLM -- TTS trên EC2}
 
@@ -1157,7 +1157,7 @@ Kết quả so sánh năm cấu hình phát hiện bất thường trên CPU (\c
   \label{fig:anomaly-plot}
 \end{figure}
 
-Có thể rút ra ba nhận xét quan trọng: (1) \code{Isolation Forest} và \code{LOF} bị ép tham số \code{contamination=0,07} nên báo nhầm tới 38/543 điểm trên dữ liệu khỏe mạnh; (2) \code{Chronos-Bolt-Tiny} đạt 0 báo nhầm và bắt chính xác mép chuyển tiếp nhưng tự thích nghi sau vài giây trong đoạn bất thường kéo dài (\code{Recall = 0,184}); (3) tổ hợp \textbf{\code{Clinical-Thresholds + Chronos-Bolt-Tiny}} khắc phục trọn vẹn hai điểm yếu trên, giữ \textbf{0 báo nhầm trên Suite A}, bắt đủ \textbf{6/6 sự kiện} với \textbf{F1 = 0,905} trong 0,31~s. Trên pipeline chính Pi 4 (Tier 1 không cài PyTorch), \code{Jump-Guard} được dùng thay cho \code{Chronos} để giữ mức RAM dưới 20~MB và thời gian chạy ~5~ms, trong khi \code{Chronos-Bolt-Tiny} luôn sẵn sàng ở Tier 2.
+Có thể rút ra ba nhận xét quan trọng: (1) \code{Isolation Forest} và \code{LOF} bị ép tham số \code{contamination=0,07} nên báo nhầm tới 38/543 điểm trên dữ liệu khỏe mạnh; (2) \code{Chronos-Bolt-Tiny} đạt 0 báo nhầm và bắt chính xác mép chuyển tiếp nhưng tự thích nghi sau vài giây trong đoạn bất thường kéo dài (\code{Recall = 0,184}); (3) tổ hợp \textbf{\code{Clinical-Thresholds + Chronos-Bolt-Tiny}} cải thiện rõ cả hai điểm yếu trên, giữ \textbf{0 báo nhầm trên Suite A}, bắt đủ \textbf{6/6 sự kiện} với \textbf{F1 = 0,905} trong 0,31~s. Trên pipeline chính Pi 4 (Tier 1 không cài PyTorch), \code{Jump-Guard} được dùng thay cho \code{Chronos} để giữ mức RAM dưới 20~MB và thời gian chạy ~5~ms, trong khi \code{Chronos-Bolt-Tiny} luôn sẵn sàng ở Tier 2.
 
 Tiếp theo, ba LLM mở (\code{Qwen2.5-0.5B}, \code{Qwen2.5-1.5B}, \code{SmolLM2-1.7B}) được đánh giá trên CPU (giới hạn 220 token) ở hai chế độ \textit{Standalone} (tự đọc dữ liệu thô) và \textit{Hybrid} (nhận JSON từ bộ phát hiện), trình bày ở Bảng~\ref{tab:llm-bench}.
 
@@ -1177,7 +1177,7 @@ Tiếp theo, ba LLM mở (\code{Qwen2.5-0.5B}, \code{Qwen2.5-1.5B}, \code{SmolLM
   \end{tabularx}
 \end{table}
 
-Kết quả khẳng định không nên dùng LLM nhỏ 0,5B--1,7B để tự phát hiện bất thường trên chuỗi thô; kiến trúc tối ưu là \textbf{báo cáo lai} (mẫu bảng Python xác định cho toàn bộ số liệu và sự kiện, LLM chỉ viết đoạn tóm tắt ngắn).
+Kết quả cho thấy không nên dùng LLM nhỏ 0,5B--1,7B để tự phát hiện bất thường trên chuỗi thô; hướng phù hợp hơn là \textbf{báo cáo lai} (mẫu bảng Python xác định cho toàn bộ số liệu và sự kiện, LLM chỉ viết đoạn tóm tắt ngắn).
 
 \subsection{Kiểm chứng chịu lỗi mạng, nén S3 và kiểm thử tự động}
 
@@ -1218,7 +1218,7 @@ Toàn bộ các thành phần phần mềm đều có bộ kiểm thử tự đ�
 
 \section{KẾT QUẢ ĐẠT ĐƯỢC}
 
-Sau quá trình nghiên cứu, thiết kế và thực nghiệm, đồ án đã hoàn thành toàn diện các mục tiêu đề ra và bàn giao một hệ thống hoạt động thực tế với hai pipeline bổ trợ lẫn nhau (Bảng~\ref{tab:summary-results}).
+Sau quá trình thiết kế, triển khai và thực nghiệm, đồ án đã hoàn thành các mục tiêu chính đề ra với hệ thống gồm hai pipeline bổ trợ lẫn nhau (Bảng~\ref{tab:summary-results}).
 
 \begin{table}[htbp]
   \caption{Tổng hợp các kết quả đạt được của đồ án}
@@ -1231,7 +1231,7 @@ Sau quá trình nghiên cứu, thiết kế và thực nghiệm, đồ án đã 
     \addlinespace[2pt]
     Xử lý tín hiệu sinh lý & Triển khai lọc Notch 50~Hz, Butterworth HP 1~Hz SOS, Welch PSD và vector 72 đặc trưng EEG; loại kênh nhiễu trước khi tóm tắt phiên; kiểm chứng sóng Alpha (TP9: 3,17$\times$, TP10: 2,47$\times$); so sánh sơ bộ nghỉ và tính nhẩm (một người, $\theta/\alpha$ sau tai tăng 3/3 lượt); xác nhận H303 lệch YX110 $< 0{,}3$~BPM \\
     \addlinespace[2pt]
-    \textbf{Pipeline chính: All-in-One Pi 4} & Vận hành hoàn chỉnh độc lập trên Pi 4 (\code{pi\_server.py}, SQLite cục bộ, \code{health\_analyzer.py} Tier 1/2, tính \code{overall\_score} ở API cục bộ (không hiển thị trên web), điều khiển BLE trực tiếp từ web, cuộn phiên 5 phút, bật/tắt Voice Agent để giải phóng RAM, chat giọng nói và văn bản song ngữ VI/EN) \\
+    \textbf{Pipeline chính: All-in-One Pi 4} & Vận hành độc lập trên Pi 4 (\code{pi\_server.py}, SQLite cục bộ, \code{health\_analyzer.py} Tier 1/2, tính \code{overall\_score} ở API cục bộ (không hiển thị trên web), điều khiển BLE trực tiếp từ web, cuộn phiên 5 phút, bật/tắt Voice Agent để giải phóng RAM, chat giọng nói và văn bản song ngữ VI/EN) \\
     \addlinespace[2pt]
     Pipeline mở rộng: Cloud AWS \& EC2 & Hạ tầng AWS SAM (3 DynamoDB, S3 SSE-AES256, tổng hợp 2 ngày gần nhất lúc 00:05 UTC+7); ngắt Wi-Fi thật gửi bù đúng 1 lần; nén S3 còn 16,2\%; trợ lý trên EC2 đạt trung vị 4,34~s/lượt và 9/9 đúng chống bịa số \\
     \addlinespace[2pt]
@@ -1257,21 +1257,21 @@ Bảng~\ref{tab:pipeline-tradeoff} so sánh hai pipeline theo các tiêu chí v�
     \midrule
     Chi phí vận hành & Gần như 0 đồng sau đầu tư phần cứng ban đầu & Chi phí AWS/EC2 tính theo giờ bật (EC2 \code{m7i-flex.large} $\sim$0,12~USD/h) \\
     Quyền riêng tư & Rất cao: dữ liệu sinh lý và âm thanh không rời khỏi mạng nội bộ & Trung bình: lưu trên đám mây, API \code{GET} hiện mở công khai cho demo \\
-    Khả năng offline & Hoạt động trọn vẹn không cần Internet (khi đặt \code{SYNC\_TO\_AWS=0}) & Cần Internet để đồng bộ và tương tác với trợ lý EC2 \\
+    Khả năng offline & Hoạt động độc lập không cần Internet (khi đặt \code{SYNC\_TO\_AWS=0}) & Cần Internet để đồng bộ và tương tác với trợ lý EC2 \\
     Sức mạnh trợ lý AI & Nhẹ (\code{tiny} + \code{0.5b}), ưu tiên tiết kiệm RAM (1,5--1,8~GB) & Mạnh hơn (\code{distil-small.en} + \code{1.5b}), độ trễ trung vị 4,34~s \\
-    Khả năng mở rộng & Phù hợp 1--2 người dùng cục bộ trong gia đình/phòng lab & Dễ mở rộng nhiều thiết bị và truy cập từ xa toàn cầu \\
+    Khả năng mở rộng & Phù hợp 1--2 người dùng cục bộ trong gia đình/phòng lab & Dễ mở rộng nhiều thiết bị và truy cập từ xa qua Internet \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 \subsection{Các ứng dụng thực tiễn}
 
-Nhờ thiết kế mô-đun và khả năng chuyển đổi linh hoạt giữa biên và đám mây, hệ thống có thể ứng dụng trong bốn nhóm bài toán tiêu biểu:
+Tùy theo nhu cầu sử dụng, hệ thống có thể áp dụng cho bốn kịch bản sau:
 \begin{itemize}
   \item \textbf{Hỗ trợ tự chăm sóc sức khỏe cá nhân và thiền/tập trung:} người dùng đeo cảm biến tại nhà, theo dõi chỉ số thời gian thực, so sánh phiên đo với mức thường của mình và hỏi đáp rảnh tay bằng tiếng Việt/tiếng Anh về nhịp tim hoặc \spo{} vừa đo.
-  \item \textbf{Triển khai tại nơi mạng yếu hoặc yêu cầu quyền riêng tư cao:} pipeline All-in-One trên Pi 4 phù hợp cho hộ gia đình vùng xa, phòng thí nghiệm nội bộ hoặc buổi kiểm tra sức khỏe sơ bộ mà không cần gửi dữ liệu cá nhân ra máy chủ bên ngoài.
+  \item \textbf{Triển khai tại nơi mạng yếu hoặc yêu cầu quyền riêng tư cao:} pipeline All-in-One trên Pi 4 phù hợp khi sử dụng tại nhà có mạng không ổn định hoặc trong phòng thí nghiệm nội bộ, không cần gửi dữ liệu sinh lý ra máy chủ bên ngoài.
   \item \textbf{Theo dõi từ xa qua Internet (kết hợp Cloud AWS):} người thân hoặc người hướng dẫn có thể xem lịch sử phiên đo và xu hướng sinh hiệu theo ngày qua đường dẫn GitHub Pages ổn định mà không cần mở máy chủ EC2 liên tục.
-  \item \textbf{Nền tảng học thuật và nghiên cứu mở:} toàn bộ chuỗi giải mã BLE, dữ liệu thô \code{.jsonl}, 72 đặc trưng EEG và khung benchmark bất thường/LLM có thể tái sử dụng trực tiếp trong giảng dạy xử lý tín hiệu y sinh và thử nghiệm thuật toán mới.
+  \item \textbf{Phục vụ học tập và nghiên cứu tiếp theo:} mã nguồn giải mã BLE, dữ liệu thô \code{.jsonl}, 72 đặc trưng EEG và bộ benchmark bất thường/LLM có thể tái sử dụng để thực hành xử lý tín hiệu sinh lý hoặc thử nghiệm thuật toán mới.
 \end{itemize}
 
 \section{HẠN CHẾ CỦA ĐỒ ÁN}
