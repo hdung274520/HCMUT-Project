@@ -145,6 +145,7 @@ const I18N = {
     'insights.archive': '<strong>Lưu trữ &amp; độ phủ:</strong> {s3}/{total} phiên đã sao lưu S3 gzip; {eeg} phiên có dữ liệu EEG Muse 2.',
     'insights.unmeasured': '<strong>Chỉ số chưa đo:</strong> HRV (H303 lặp RR ở 2 Hz) được ẩn để tránh hiển thị số giả.',
     'eeg.picker': 'Phiên đo:',
+    'hr.sessionTitle': 'Nhịp tim trong phiên',
     'eeg.hrOnly': 'Chỉ HR',
     'eeg.seriesTitle': 'Sóng não EEG qua đêm',
     'eeg.seriesSub': 'Công suất phổ tương đối theo thời gian ngủ',
@@ -389,6 +390,7 @@ const I18N = {
     'insights.archive': '<strong>Archive &amp; Coverage:</strong> {s3}/{total} sessions backed up to S3 gzip; {eeg} include Muse 2 EEG band summaries.',
     'insights.unmeasured': '<strong>Unmeasured Signal:</strong> HRV (H303 repeats RR at 2 Hz) is intentionally omitted to avoid fabricated data.',
     'eeg.picker': 'Session:',
+    'hr.sessionTitle': 'Heart rate during session',
     'eeg.hrOnly': 'HR only',
     'eeg.seriesTitle': 'Overnight EEG Brainwaves',
     'eeg.seriesSub': 'Relative spectral power trajectory over sleep',
@@ -838,7 +840,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.querySelectorAll('#lang-toggle .lang-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       if (btn.dataset.lang === currentLang) return;
-      if (agentRunning) stopAgent(); // reconnect on next click with new language
+      stopAgent(); // also drops the text-chat socket: STT/LLM/TTS language is fixed per connection
       applyLanguage(btn.dataset.lang, true);
     });
   });
@@ -1187,7 +1189,7 @@ async function loadAllData() {
       fetch('data/user_profile.json').then(r => r.json()),
       DEMO ? fetch('data/daily_vitals.json').then(r => r.json()) : api('/vitals/daily').catch(() => null),
       DEMO ? fetch('data/active_session.json').then(r => r.json()).then(s => [s]) : api('/sessions?limit=10'),
-      DEMO ? Promise.resolve([]) : api('/measurements?limit=60').catch(() => []),
+      DEMO ? Promise.resolve([]) : api('/measurements?limit=1000').catch(() => []),
       fetch('data/assistant_alerts.json').then(r => r.json()),
       DEMO ? Promise.resolve(null) : api('/vitals/latest').catch(() => null),
       piMode ? api(`/api/analysis?lang=${encodeURIComponent(currentLang)}`).catch(() => null) : Promise.resolve(null),
@@ -1218,7 +1220,7 @@ async function loadAllData() {
     }));
 
     sessionData = sessionsList[0] || emptySession();
-    selectedSession = sessionsList.find(hasEegData) || sessionData;
+    selectedSession = null; // each panel shows its latest session until the user picks one
     recentMeasurements = Array.isArray(measurementsResp) ? measurementsResp : [];
     alertsData = alerts;
     latestData = latest;
@@ -1259,7 +1261,7 @@ async function loadAllData() {
     vitalsData = emptyVitals();
     sessionsList = [];
     sessionData = emptySession();
-    selectedSession = sessionData;
+    selectedSession = null;
     recentMeasurements = [];
     latestData = null;
     edgeAnalysis = null;
@@ -1280,6 +1282,7 @@ function switchPanel(target) {
   navBtns.forEach(b => b.classList.toggle('active', b.dataset.panel === target));
   panels.forEach(p => p.classList.toggle('active', p.id === `panel-${target}`));
   panelHeading.textContent = t(`nav.${target}`);
+  renderSessionPicker(null); // hidden unless the panel below re-renders it
 
   if (target === 'overview') renderOverview();
   if (target === 'ecg') renderEcg();
@@ -1571,15 +1574,29 @@ function renderEcg() {
     document.getElementById('ecg-avg-meta').textContent = t('ecg.noH303');
   }
 
+  // Live mode: the cards describe one session, not the day / all-session aggregates.
+  const session = DEMO ? null : selectedSession || sessionsList[0];
+  renderSessionPicker(session);
+  document.getElementById('ecg-card-rhr').hidden = Boolean(session);
+  document.getElementById('ecg-card-avg').hidden = Boolean(session);
+  if (session) {
+    const v = session.summary_insights.average_vitals;
+    const bpm = Number(v.heart_rate_bpm) > 0 ? Math.round(Number(v.heart_rate_bpm)) : null;
+    const st = hrStatus(bpm);
+    document.getElementById('ecg-hr').textContent = bpm ?? '—';
+    document.getElementById('ecg-hr-meta').textContent = `${formatDevice(v.heart_rate_source)} · ${formatVNTime(session.metadata.timestamp_start)} · ${formatDuration(session.metadata.duration_seconds)}`;
+    setPill(document.getElementById('ecg-hr-status'), st.cls, st.label);
+  }
+
   // shortcut: H303 RR repeats at a fixed 2 Hz, so session hrv_ms is not a real HRV (04_Data/gateway/session.py);
   // show it again once beat-to-beat RR or PPG HRV exists.
   document.getElementById('ecg-hrv').textContent = '--';
 
-  renderHRDailyChart();
+  renderHRDailyChart(session);
   renderHRZones();
 }
 
-function renderHRDailyChart() {
+function renderHRDailyChart(session) {
   destroyChart('hrDaily');
   const canvas = document.getElementById('chart-hr-daily');
   if (!canvas) return;
@@ -1590,7 +1607,18 @@ function renderHRDailyChart() {
   let values = [];
   let metas = [];
 
-  if (hrLog.length >= 2) {
+  // shortcut: uploaded sessions carry only averages, so without vitals_series the chart stays a
+  // cross-session trend with the chosen session enlarged; upload a per-second series to plot inside one.
+  const series = session?.vitals_series?.length >= 2 ? session.vitals_series : null;
+  let picked = -1;
+
+  if (series) {
+    document.getElementById('hr-chart-title').textContent = t('hr.sessionTitle');
+    document.getElementById('hr-chart-sub').textContent = formatVNTime(session.metadata.timestamp_start);
+    document.getElementById('hr-chart-badge').textContent = formatDuration(session.metadata.duration_seconds);
+    labels = series.map(d => d.timestamp);
+    values = series.map(d => Number(d.heart_rate));
+  } else if (!session && hrLog.length >= 2) {
     document.getElementById('hr-chart-title').textContent = t('hr.todayTitle');
     document.getElementById('hr-chart-sub').textContent = t('hr.todaySub', { date: vitalsData.metadata?.date || t('snapshot.sample') });
     document.getElementById('hr-chart-badge').textContent = DEMO ? t('hr.sampleBadge') : t('hr.dailyBadge');
@@ -1604,6 +1632,7 @@ function renderHRDailyChart() {
     const chronological = [...sessionsList].reverse();
     labels = chronological.map(s => formatVNTime(s.metadata?.timestamp_start, true));
     values = chronological.map(s => Number(s.summary_insights?.average_vitals?.heart_rate_bpm || 0));
+    picked = chronological.indexOf(session);
     metas = chronological.map(s => `${formatSessionType(s.metadata?.session_type)} · ${formatDuration(s.metadata?.duration_seconds)} · ${formatDevice(s.summary_insights?.average_vitals?.heart_rate_source)}`);
   }
 
@@ -1626,7 +1655,7 @@ function renderHRDailyChart() {
           fill: true,
           tension: 0.35,
           borderWidth: 2.2,
-          pointRadius: hrLog.length >= 2 ? 2.5 : 5,
+          pointRadius: values.map((_, i) => (i === picked ? 9 : (values.length > 20 ? 2.5 : 5))),
           pointHoverRadius: 7,
           pointBackgroundColor: ct.rose,
           pointBorderColor: ct.dark ? '#111827' : '#ffffff',
@@ -1916,8 +1945,8 @@ function renderInsights() {
 
 // ========== EEG & Sleep Panel ==========
 function renderSleep() {
-  const target = selectedSession || sessionData || emptySession();
-  renderEegSessionPicker(target);
+  const target = selectedSession || sessionsList.find(hasEegData) || sessionData || emptySession();
+  renderSessionPicker(target);
 
   const hasSeries = (target.eeg_series || []).length > 0;
   const hasBlocks = (target.cognitive_states?.state_blocks || []).length > 0;
@@ -1941,12 +1970,12 @@ function renderSleep() {
   if ((target.vitals_series || []).length > 0) renderSleepVitals(target);
 }
 
-function renderEegSessionPicker(active) {
-  const bar = document.getElementById('eeg-session-picker');
-  const chips = document.getElementById('eeg-session-chips');
+function renderSessionPicker(active) {
+  const bar = document.getElementById('session-picker');
+  const chips = document.getElementById('session-chips');
   if (!bar || !chips) return;
 
-  if (DEMO || sessionsList.length <= 1) {
+  if (!active || DEMO || sessionsList.length <= 1) {
     bar.hidden = true;
     return;
   }
@@ -1960,9 +1989,17 @@ function renderEegSessionPicker(active) {
   chips.querySelectorAll('.picker-chip').forEach(btn => {
     btn.addEventListener('click', () => {
       selectedSession = sessionsList[Number(btn.dataset.idx)];
-      renderSleep();
+      rerenderCurrentView();
     });
   });
+}
+
+// Spot readings taken while the session was running.
+function sessionMeasurements(session) {
+  const m = session.metadata || {};
+  const start = Date.parse(m.timestamp_start);
+  const end = Date.parse(m.timestamp_end) || start + (m.duration_seconds || 0) * 1000;
+  return recentMeasurements.filter(x => Date.parse(x.timestamp) >= start && Date.parse(x.timestamp) <= end);
 }
 
 function renderEegSeriesChart(session) {
@@ -2296,7 +2333,31 @@ function renderVitals() {
   document.getElementById('vt-active').textContent = act.active_minutes ?? 0;
   document.getElementById('vt-cal').textContent = (act.calories_burned_kcal ?? 0).toLocaleString();
 
-  renderSpO2Chart();
+  // Live mode: replace the daily values with the chosen session's.
+  const session = DEMO ? null : selectedSession || sessionsList[0];
+  renderSessionPicker(session);
+  document.getElementById('vital-card-active').hidden = Boolean(session);
+  document.getElementById('workouts-card').hidden = Boolean(session);
+  let sessionLog = null;
+  if (session) {
+    sessionLog = sessionMeasurements(session);
+    const v = session.summary_insights.average_vitals;
+    const pulses = sessionLog.map(m => Number(m.pulse_bpm)).filter(n => n > 0);
+    const vals = sessionLog.map(m => Number(m.spo2_pct)).filter(n => n > 0);
+    const when = formatVNTime(session.metadata.timestamp_start);
+    // Sessions uploaded without an SpO2 average can still have spot readings in their time window.
+    const spo2 = v.spo2_pct ?? (vals.length ? Math.round(vals.reduce((x, y) => x + y, 0) / vals.length) : null);
+    document.getElementById('vt-spo2').textContent = spo2 ?? '—';
+    document.getElementById('vt-spo2-meta').textContent = spo2 ? when : t('kpi.noSpo2');
+    document.getElementById('vt-pulse').textContent = pulses.length ? Math.round(pulses.reduce((x, y) => x + y, 0) / pulses.length) : '—';
+    document.getElementById('vt-pulse-meta').textContent = `Yuwell YX110 · ${when}`;
+    document.getElementById('vt-samples').textContent = sessionLog.length;
+    document.getElementById('vt-samples-meta').textContent = vals.length
+      ? t('vitals.spo2Range', { min: Math.min(...vals), max: Math.max(...vals) })
+      : t('kpi.noSpo2');
+  }
+
+  renderSpO2Chart(sessionLog);
   renderWorkouts();
 }
 
@@ -2328,15 +2389,15 @@ function renderHRZones() {
   }).join('');
 }
 
-function renderSpO2Chart() {
+function renderSpO2Chart(sessionLog) {
   destroyChart('spo2');
   const canvas = document.getElementById('chart-spo2');
   if (!canvas) return;
   const ct = getChartTheme();
 
-  let log = vitalsData?.blood_oxygen_log || [];
+  let log = sessionLog ? aggregateSpo2PerMinute(sessionLog) : vitalsData?.blood_oxygen_log || [];
   const badge = document.getElementById('spo2-chart-badge');
-  if (!log.length && recentMeasurements.length > 0) {
+  if (!sessionLog && !log.length && recentMeasurements.length > 0) {
     log = aggregateSpo2PerMinute(recentMeasurements);
     badge.textContent = t('spo2.buckets', { n: log.length });
   } else {

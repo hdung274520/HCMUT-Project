@@ -246,6 +246,11 @@
       <div class="content-wrapper">
         <div class="dashboard-content" id="dashboard-content">
 
+          <div class="picker-bar" id="session-picker" hidden>
+            <span class="picker-label" data-i18n="eeg.picker">Phiên đo:</span>
+            <div class="picker-chips" id="session-chips"></div>
+          </div>
+
           <!-- OVERVIEW PANEL (General Assessment) -->
           <section class="panel active" id="panel-overview" aria-label="Tổng quan">
             <!-- 4 KPI Cards -->
@@ -497,11 +502,6 @@
 
           <!-- EEG & SLEEP PANEL -->
           <section class="panel" id="panel-sleep" aria-label="EEG &amp; Giấc ngủ">
-            <div class="picker-bar" id="eeg-session-picker" hidden>
-              <span class="picker-label" data-i18n="eeg.picker">Phiên đo:</span>
-              <div class="picker-chips" id="eeg-session-chips"></div>
-            </div>
-
             <div class="grid-8-4">
               <div class="card">
                 <div class="card-header">
@@ -671,7 +671,7 @@
             </div>
 
             <!-- Workouts -->
-            <div class="card">
+            <div class="card" id="workouts-card">
               <div class="card-header">
                 <div>
                   <h3 data-i18n="workouts.title">Buổi tập trong ngày</h3>
@@ -770,6 +770,6 @@
   </div>
 
   <script src="config.js"></script>
-  <script src="app.js?v=32"></script>
+  <script src="app.js?v=34"></script>
 </body>
 </html>
