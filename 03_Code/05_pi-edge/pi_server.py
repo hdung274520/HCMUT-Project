@@ -546,31 +546,108 @@ def _row_to_measurement(key: str, ts: str, payload_str: str) -> dict[str, Any] |
     }
 
 
+def _parse_iso_utc(ts_iso: str) -> datetime | None:
+    if not ts_iso:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(ts_iso).replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _synthesize_spot_sessions(
+    spots: list[dict[str, Any]],
+    real_sessions: list[dict[str, Any]],
+    gap_seconds: int = 120,
+) -> list[dict[str, Any]]:
+    """Fold orphan YX110 spot bursts (not inside any saved session) into session dicts."""
+    intervals: list[tuple[datetime, datetime]] = []
+    for s in real_sessions:
+        m = s.get("metadata") or {}
+        st = _parse_iso_utc(str(m.get("timestamp_start", "")))
+        en = _parse_iso_utc(str(m.get("timestamp_end", "")))
+        if st and en:
+            intervals.append((st - timedelta(seconds=1), en + timedelta(seconds=1)))
+
+    dated = []
+    for sp in spots:
+        dt = _parse_iso_utc(str(sp.get("timestamp", "")))
+        if dt is None:
+            continue
+        if any(lo <= dt <= hi for lo, hi in intervals):
+            continue
+        dated.append((dt, sp))
+    dated.sort(key=lambda x: x[0])
+
+    groups: list[list[tuple[datetime, dict[str, Any]]]] = []
+    for dt, sp in dated:
+        if not groups or (dt - groups[-1][-1][0]).total_seconds() > gap_seconds:
+            groups.append([(dt, sp)])
+        else:
+            groups[-1].append((dt, sp))
+
+    out: list[dict[str, Any]] = []
+    for grp in groups:
+        start_dt = grp[0][0]
+        end_dt = grp[-1][0]
+        pulses = [float(x[1]["pulse_bpm"]) for x in grp if x[1].get("pulse_bpm")]
+        spo2s = [float(x[1]["spo2_pct"]) for x in grp if x[1].get("spo2_pct")]
+        if not pulses and not spo2s:
+            continue
+        out.append({
+            "metadata": {
+                "session_id": start_dt.astimezone(VN_TZ).strftime("%Y%m%d_%H%M%S"),
+                "session_type": "meditation",
+                "devices": ["yuwell_yx110"],
+                "timestamp_start": start_dt.isoformat(timespec="seconds"),
+                "timestamp_end": end_dt.isoformat(timespec="seconds"),
+                "duration_seconds": max(1, int((end_dt - start_dt).total_seconds())),
+                "user_context": {},
+            },
+            "summary_insights": {
+                "overall_score": 0,
+                "average_vitals": {
+                    "heart_rate_bpm": round(sum(pulses) / len(pulses), 1) if pulses else 0,
+                    "hrv_ms": 0,
+                    "heart_rate_source": "yuwell_yx110",
+                    **({"spo2_pct": round(sum(spo2s) / len(spo2s), 1)} if spo2s else {}),
+                },
+                "average_eeg": {"alpha": 0, "beta": 0, "theta": 0, "delta": 0},
+                "ai_summary_bullets": [],
+            },
+            "cognitive_states": {"state_distribution": {}, "state_blocks": []},
+        })
+    return out
+
+
 def read_sessions(db_path: Path, limit: int = 20) -> list[dict[str, Any]]:
-    """Read newest sessions from queue.db and fill missing overall_score in memory."""
-    con = _connect(Path(db_path))
+    """Read newest sessions from queue.db (folding orphan YX110 bursts) and fill missing overall_score."""
+    path = Path(db_path)
+    con = _connect(path)
     if con is None:
         return []
     try:
         rows = con.execute(
-            "SELECT payload FROM queue WHERE kind = 'session' ORDER BY ts DESC LIMIT ?",
-            (limit,),
+            "SELECT payload FROM queue WHERE kind = 'session' ORDER BY ts DESC LIMIT 500"
         ).fetchall()
     finally:
         con.close()
 
-    out = []
+    real: list[dict[str, Any]] = []
     for (payload_str,) in rows:
         try:
-            sess = json.loads(payload_str)
+            real.append(json.loads(payload_str))
         except ValueError:
             continue
+
+    merged = real + _synthesize_spot_sessions(read_measurements(path, limit=5000), real)
+    for sess in merged:
         si = sess.setdefault("summary_insights", {})
         if not si.get("overall_score"):
-            sc = compute_overall_score(sess)
-            si["overall_score"] = sc["score_vitals"]
-        out.append(sess)
-    return out
+            si["overall_score"] = compute_overall_score(sess)["score_vitals"]
+    merged.sort(key=lambda s: str((s.get("metadata") or {}).get("timestamp_start", "")), reverse=True)
+    return merged[:limit]
 
 
 def read_measurements(db_path: Path, limit: int = 60) -> list[dict[str, Any]]:

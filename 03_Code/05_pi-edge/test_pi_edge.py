@@ -193,6 +193,21 @@ class PiEdgeTests(unittest.TestCase):
             self.assertEqual(latest_yx["heart_rate"]["bpm"], 66)
             self.assertEqual(latest_yx["heart_rate"]["source_device"], "yuwell_yx110")
 
+            # Orphan YX110 spot bursts become full schema-valid sessions automatically.
+            synth = ps.read_sessions(db_path, limit=10)
+            self.assertEqual(len(synth), 1)
+            ys = synth[0]
+            self.assertEqual(ys["metadata"]["devices"], ["yuwell_yx110"])
+            self.assertEqual(ys["metadata"]["duration_seconds"], 30)
+            yv = ys["summary_insights"]["average_vitals"]
+            self.assertEqual(yv["heart_rate_source"], "yuwell_yx110")
+            self.assertEqual(yv["heart_rate_bpm"], 66.5)
+            self.assertEqual(yv["spo2_pct"], 98.5)
+            self.assertGreater(ys["summary_insights"]["overall_score"], 0)
+            import jsonschema
+            schema = json.loads((REPO_ROOT / "04_Data" / "schemas" / "active_session_schema.json").read_text(encoding="utf-8"))
+            jsonschema.validate(ys, schema)
+
         self.assertEqual(ps.validate_limit(None, 20, 100), 20)
         self.assertEqual(ps.validate_limit("500", 20, 100), 100)
         for bad in ("abc", "0", "-5"):
