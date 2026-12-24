@@ -606,7 +606,7 @@ class Session:
         try:
             print(f"⌨️  text: {user_text!r}", flush=True)
             await self.send(type="state", value="thinking")
-            await self._reply(user_text, speak=False)
+            await self._reply(user_text, speak=True)
         except asyncio.CancelledError:
             pass
         except Exception:

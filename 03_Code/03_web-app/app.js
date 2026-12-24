@@ -2554,6 +2554,8 @@ let agentBusy = false;
 let nextStartTime = 0;
 let activeSources = [];
 let shouldTransitionToListening = false;
+let audioPending = false;
+let playbackGen = 0;
 let holdStatusUntil = 0;
 let lastBubble = null;
 let lastWho = null;
@@ -2727,9 +2729,18 @@ function ensureAgentWs() {
   return p;
 }
 
+function unlockAudioContext() {
+  if (!agentAudioCtx || agentAudioCtx.state === 'closed') {
+    agentAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (agentAudioCtx.state === 'suspended') agentAudioCtx.resume().catch(() => {});
+}
+
 async function sendTextMessage() {
   const text = (chatInput?.value || '').trim();
   if (!text || agentBusy) return;
+  stopAgentPlayback();
+  unlockAudioContext(); // unlock inside submit gesture so delayed Piper WAV plays cleanly
   setChatBusy(true);
   setOrbState('thinking');
   try {
@@ -2763,6 +2774,9 @@ async function startAgent() {
     return;
   }
 
+  if (agentAudioCtx) {
+    try { agentAudioCtx.close(); } catch (_) { /* ignore */ }
+  }
   agentAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (agentAudioCtx.state === 'suspended') await agentAudioCtx.resume();
   const blobURL = URL.createObjectURL(new Blob([WORKLET_CODE], { type: 'application/javascript' }));
@@ -2808,10 +2822,71 @@ function stopAgent() {
 }
 
 function stopAgentPlayback() {
+  playbackGen++;
+  audioPending = false;
   activeSources.forEach(src => { try { src.stop(); } catch (_) { /* ignore */ } });
   activeSources = [];
   nextStartTime = 0;
   shouldTransitionToListening = false;
+}
+
+async function playAudioMessage(mime, base64Data) {
+  stopAgentPlayback();
+  const gen = playbackGen;
+  setOrbState('speaking');
+  const finish = () => {
+    if (gen !== playbackGen) return;
+    if (!activeSources.length) {
+      shouldTransitionToListening = false;
+      setOrbState(agentRunning ? 'listening' : 'idle');
+    }
+  };
+  const fallback = () => {
+    if (gen !== playbackGen) return;
+    const a = new Audio(`data:${mime};base64,${base64Data}`);
+    a.onended = finish;
+    a.play().catch(e => {
+      statusText.textContent = t('status.audioFail') + e.message;
+      finish();
+    });
+  };
+  if (!agentAudioCtx || agentAudioCtx.state === 'closed') {
+    fallback();
+    return;
+  }
+  audioPending = true;
+  try {
+    if (agentAudioCtx.state === 'suspended') {
+      await Promise.race([
+        agentAudioCtx.resume().catch(() => {}),
+        new Promise(r => setTimeout(r, 250)),
+      ]);
+    }
+    if (gen !== playbackGen) return;
+    if (agentAudioCtx.state !== 'running') {
+      audioPending = false;
+      fallback();
+      return;
+    }
+    const raw = window.atob(base64Data);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    const audioBuf = await agentAudioCtx.decodeAudioData(bytes.buffer.slice(0));
+    if (gen !== playbackGen) return;
+    const source = agentAudioCtx.createBufferSource();
+    source.buffer = audioBuf;
+    source.connect(agentAudioCtx.destination);
+    activeSources.push(source);
+    source.onended = () => {
+      activeSources = activeSources.filter(s => s !== source);
+      finish();
+    };
+    audioPending = false;
+    source.start();
+  } catch (_) {
+    audioPending = false;
+    fallback();
+  }
 }
 
 function playPCMChunk(base64Audio) {
@@ -2841,10 +2916,10 @@ function playPCMChunk(base64Audio) {
       if (!activeSources.length) {
         if (shouldTransitionToListening) {
           shouldTransitionToListening = false;
-          setOrbState('listening');
+          setOrbState(agentRunning ? 'listening' : 'idle');
         } else if (orb.classList.contains('speaking')) {
           setTimeout(() => {
-            if (!activeSources.length && orb.classList.contains('speaking')) setOrbState('listening');
+            if (!activeSources.length && orb.classList.contains('speaking')) setOrbState(agentRunning ? 'listening' : 'idle');
           }, 150);
         }
       }
@@ -2914,9 +2989,8 @@ function onAgentMessage(ev) {
   if (m.type === 'state') {
     if (m.value === 'listening') {
       setChatBusy(false);
-      if (!agentRunning) setOrbState('idle');
-      else if (activeSources.length > 0) shouldTransitionToListening = true;
-      else setOrbState('listening');
+      if (activeSources.length > 0 || audioPending) shouldTransitionToListening = true;
+      else setOrbState(agentRunning ? 'listening' : 'idle');
     } else if (m.value === 'thinking') {
       setChatBusy(true);
       setOrbState('thinking');
@@ -2950,10 +3024,7 @@ function onAgentMessage(ev) {
     lastWho = lastBubble = null;
     setOrbState('listening');
   } else if (m.type === 'audio') {
-    stopAgentPlayback();
-    new Audio(`data:${m.mime};base64,${m.data}`).play().catch(e => {
-      statusText.textContent = t('status.audioFail') + e.message;
-    });
+    playAudioMessage(m.mime, m.data);
   } else if (m.type === 'audio_chunk') {
     playPCMChunk(m.data);
     setOrbState('speaking');

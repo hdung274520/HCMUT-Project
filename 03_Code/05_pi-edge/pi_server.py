@@ -1108,7 +1108,7 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
                     await ws.send_json({"type": "audio", **audio_msg})
                 tag = (
                     f"[pi_voice] utt={utt_s:.2f}s stt={stt_s:.2f}s"
-                    if speak
+                    if utt_s > 0
                     else "[pi_text]"
                 )
                 print(
@@ -1152,7 +1152,7 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
             async def handle_text(user_text: str) -> None:
                 try:
                     await ws.send_json({"type": "state", "value": "thinking"})
-                    await reply_turn(user_text, speak=False)
+                    await reply_turn(user_text, speak=True)
                 except Exception as exc:
                     print(f"[pi_text] error: {exc}", flush=True)
                     try:
