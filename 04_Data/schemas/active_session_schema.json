@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "ActiveSessionData",
-  "description": "Session data recorded on the Raspberry Pi from Muse 2 (EEG & PPG) and/or Magene H303 (ECG heart rate & RR intervals). Supports sleep, meditation, focus, stress, and workout modes.",
+  "description": "Session data recorded on the Raspberry Pi from Muse 2 (EEG & PPG), Magene H303 (ECG heart rate & RR intervals), and/or Yuwell YX110 (SpO2 & pulse). Supports sleep, meditation, focus, stress, and workout modes.",
   "type": "object",
   "required": ["metadata", "summary_insights", "cognitive_states"],
   "properties": {
@@ -21,7 +21,7 @@
           "description": "Devices connected during the session",
           "items": {
             "type": "string",
-            "enum": ["muse2", "magene_h303"]
+            "enum": ["muse2", "magene_h303", "yuwell_yx110"]
           }
         },
         "raw_data_s3_key": {
@@ -77,8 +77,13 @@
             },
             "heart_rate_source": {
               "type": "string",
-              "enum": ["muse2_ppg", "magene_h303"],
-              "description": "H303 is preferred over Muse 2 PPG when both are connected"
+              "enum": ["muse2_ppg", "magene_h303", "yuwell_yx110"],
+              "description": "Priority: H303 > Muse 2 PPG > Yuwell YX110"
+            },
+            "spo2_pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
             }
           }
         },
@@ -202,7 +207,7 @@
           },
           "source_device": {
             "type": "string",
-            "enum": ["muse2_ppg", "magene_h303"]
+            "enum": ["muse2_ppg", "magene_h303", "yuwell_yx110"]
           },
           "rr_intervals_ms": {
             "type": "array",

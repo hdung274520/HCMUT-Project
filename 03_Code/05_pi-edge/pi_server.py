@@ -694,12 +694,19 @@ def compute_latest_vitals(db_path: Path) -> dict[str, Any]:
         None,
     )
     spot = recent_spots[0] if recent_spots else None
+    hr_out = heart and {
+        "bpm": int(round(float(heart["summary_insights"]["average_vitals"]["heart_rate_bpm"]))),
+        "source_device": heart["summary_insights"]["average_vitals"].get("heart_rate_source", "magene_h303"),
+        "timestamp": heart["metadata"]["timestamp_end"],
+    }
+    if hr_out is None and spot and spot.get("pulse_bpm"):
+        hr_out = {
+            "bpm": int(round(float(spot["pulse_bpm"]))),
+            "source_device": spot["source_device"],
+            "timestamp": spot["timestamp"],
+        }
     return {
-        "heart_rate": heart and {
-            "bpm": int(round(float(heart["summary_insights"]["average_vitals"]["heart_rate_bpm"]))),
-            "source_device": heart["summary_insights"]["average_vitals"].get("heart_rate_source", "magene_h303"),
-            "timestamp": heart["metadata"]["timestamp_end"],
-        },
+        "heart_rate": hr_out,
         "spo2": spot and {
             "spo2_pct": spot["spo2_pct"],
             "pulse_bpm": spot["pulse_bpm"],

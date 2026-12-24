@@ -107,6 +107,12 @@ class PiEdgeTests(unittest.TestCase):
         self.assertFalse(ha.compute_overall_score(bad)["valid"])
         self.assertEqual(ha.compute_overall_score(bad)["score_vitals"], 0)
 
+        yx_sess = {
+            "metadata": {"session_id": "s4", "session_type": "meditation", "duration_seconds": 300, "devices": ["yuwell_yx110"]},
+            "summary_insights": {"average_vitals": {"heart_rate_bpm": 68.0, "heart_rate_source": "yuwell_yx110", "spo2_pct": 98.0}},
+        }
+        self.assertEqual(ha.compute_overall_score(yx_sess)["score_vitals"], 100)
+
     def test_generate_report_bilingual_and_llm_fallback(self):
         sessions = json.loads((DATA_DIR / "aws_sessions_h303.json").read_text(encoding="utf-8"))
         measurements = _load_csv(DATA_DIR / "aws_measurements_yx110.csv")
@@ -178,6 +184,14 @@ class PiEdgeTests(unittest.TestCase):
             latest = ps.compute_latest_vitals(db_path)
             self.assertEqual(latest["heart_rate"]["bpm"], 66)
             self.assertEqual(latest["spo2"]["spo2_pct"], 99)
+
+            con = sqlite3.connect(db_path)
+            con.execute("DELETE FROM queue WHERE kind = 'session'")
+            con.commit()
+            con.close()
+            latest_yx = ps.compute_latest_vitals(db_path)
+            self.assertEqual(latest_yx["heart_rate"]["bpm"], 66)
+            self.assertEqual(latest_yx["heart_rate"]["source_device"], "yuwell_yx110")
 
         self.assertEqual(ps.validate_limit(None, 20, 100), 20)
         self.assertEqual(ps.validate_limit("500", 20, 100), 100)

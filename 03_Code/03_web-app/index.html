@@ -46,6 +46,12 @@
           </svg>
           <span data-i18n="nav.overview">Tổng quan</span>
         </button>
+        <button class="nav-btn" type="button" data-panel="ecg" id="nav-ecg">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
+          <span data-i18n="nav.ecg">ECG</span>
+        </button>
         <button class="nav-btn" type="button" data-panel="sleep" id="nav-sleep">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
@@ -240,10 +246,29 @@
       <div class="content-wrapper">
         <div class="dashboard-content" id="dashboard-content">
 
-          <!-- OVERVIEW PANEL -->
+          <!-- OVERVIEW PANEL (General Assessment) -->
           <section class="panel active" id="panel-overview" aria-label="Tổng quan">
             <!-- 4 KPI Cards -->
             <div class="kpi-grid">
+              <article class="kpi-card" id="stat-card-score">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon indigo" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2z"/>
+                      </svg>
+                    </span>
+                    <span id="ov-score-label" data-i18n="kpi.healthScore">Điểm sức khỏe</span>
+                  </span>
+                  <span class="status-pill neutral" id="ov-score-status">—</span>
+                </div>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="ov-score">—</span>
+                  <span class="kpi-unit" id="ov-score-unit">/100</span>
+                </div>
+                <div class="kpi-meta" id="ov-score-meta">Đang chờ dữ liệu</div>
+              </article>
+
               <article class="kpi-card" id="stat-card-hr">
                 <div class="kpi-top">
                   <span class="kpi-title">
@@ -301,40 +326,22 @@
                 </div>
                 <div class="kpi-meta" id="ov-third-meta">Đang chờ dữ liệu</div>
               </article>
-
-              <article class="kpi-card" id="stat-card-score">
-                <div class="kpi-top">
-                  <span class="kpi-title">
-                    <span class="kpi-icon indigo" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2z"/>
-                      </svg>
-                    </span>
-                    <span id="ov-score-label" data-i18n="kpi.healthScore">Điểm sức khỏe</span>
-                  </span>
-                  <span class="status-pill neutral" id="ov-score-status">—</span>
-                </div>
-                <div class="kpi-value-row">
-                  <span class="kpi-value" id="ov-score">—</span>
-                  <span class="kpi-unit" id="ov-score-unit">/100</span>
-                </div>
-                <div class="kpi-meta" id="ov-score-meta">Đang chờ dữ liệu</div>
-              </article>
             </div>
 
-            <!-- Main Row: HR Trajectory + Latest Session Snapshot -->
-            <div class="grid-8-4">
+            <!-- Middle Row: General Assessment + Latest Session Snapshot -->
+            <div class="grid-7-5">
               <div class="card">
                 <div class="card-header">
                   <div>
-                    <h3 id="hr-chart-title">Diễn biến nhịp tim</h3>
-                    <span class="card-sub" id="hr-chart-sub">Ngưỡng nghỉ bình thường: 60–100 bpm</span>
+                    <h3 id="insights-title" data-i18n="insights.title">Đánh giá chung</h3>
+                    <span class="card-sub" id="insights-sub" data-i18n="insights.sub">Tổng hợp trực tiếp từ số đo thực tế</span>
                   </div>
-                  <span class="tag" id="hr-chart-badge">Đã ghi</span>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <span id="insights-actions" hidden></span>
+                    <span class="tag accent" id="insights-badge">Tóm tắt</span>
+                  </div>
                 </div>
-                <div class="chart-box">
-                  <canvas id="chart-hr-daily"></canvas>
-                </div>
+                <ul class="insight-list" id="insight-list"></ul>
               </div>
 
               <div class="card">
@@ -355,48 +362,136 @@
               </div>
             </div>
 
-            <!-- Bottom Row: Recent Sessions Table + Clinical Insights -->
-            <div class="grid-7-5">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <h3 data-i18n="sessions.title">Các phiên gần đây</h3>
-                    <span class="card-sub" data-i18n="sessions.sub">Bấm một dòng để xem phổ EEG chi tiết</span>
-                  </div>
-                  <span class="tag mono" id="sessions-count-badge">0</span>
+            <!-- Bottom Row: Full-width Recent Sessions Table (All 3 Devices) -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 data-i18n="sessions.title">Các phiên gần đây</h3>
+                  <span class="card-sub" data-i18n="sessions.sub">Lưu đủ 3 cảm biến · bấm một dòng để xem chi tiết</span>
                 </div>
-                <div class="table-wrap">
-                  <table class="clinical-table" aria-label="Các phiên đo sinh lý gần đây">
-                    <thead>
-                      <tr>
-                        <th data-i18n="table.start">Thời gian</th>
-                        <th data-i18n="table.type">Loại</th>
-                        <th data-i18n="table.sensors">Cảm biến</th>
-                        <th class="num" data-i18n="table.duration">Thời lượng</th>
-                        <th class="num" data-i18n="table.hr">HR TB</th>
-                        <th data-i18n="table.archive">Lưu trữ</th>
-                      </tr>
-                    </thead>
-                    <tbody id="recent-sessions-body">
-                      <tr><td colspan="6" class="empty-cell" data-i18n="table.loading">Đang tải các phiên đo...</td></tr>
-                    </tbody>
-                  </table>
-                </div>
+                <span class="tag mono" id="sessions-count-badge">0</span>
               </div>
+              <div class="table-wrap">
+                <table class="clinical-table" aria-label="Các phiên đo sinh lý gần đây">
+                  <thead>
+                    <tr>
+                      <th data-i18n="table.start">Thời gian</th>
+                      <th data-i18n="table.type">Loại</th>
+                      <th data-i18n="table.sensors">Cảm biến</th>
+                      <th class="num" data-i18n="table.duration">Thời lượng</th>
+                      <th class="num" data-i18n="table.hr">HR TB</th>
+                      <th class="num" data-i18n="table.spo2">SpO₂</th>
+                      <th class="num" data-i18n="table.score">Điểm</th>
+                      <th data-i18n="table.archive">Lưu trữ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recent-sessions-body">
+                    <tr><td colspan="8" class="empty-cell" data-i18n="table.loading">Đang tải các phiên đo...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
 
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <h3 id="insights-title" data-i18n="insights.title">Nhận định nhanh</h3>
-                    <span class="card-sub" id="insights-sub" data-i18n="insights.sub">Tổng hợp trực tiếp từ số đo thực tế</span>
-                  </div>
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                    <span id="insights-actions" hidden></span>
-                    <span class="tag accent" id="insights-badge">Tóm tắt</span>
-                  </div>
+          <!-- ECG PANEL -->
+          <section class="panel" id="panel-ecg" aria-label="ECG">
+            <div class="kpi-grid">
+              <article class="kpi-card" id="ecg-card-hr">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon rose" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                      </svg>
+                    </span>
+                    <span data-i18n="ecg.hr">Nhịp tim ECG</span>
+                  </span>
+                  <span class="status-pill neutral" id="ecg-hr-status">—</span>
                 </div>
-                <ul class="insight-list" id="insight-list"></ul>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="ecg-hr">—</span>
+                  <span class="kpi-unit">bpm</span>
+                </div>
+                <div class="kpi-meta" id="ecg-hr-meta">Đang chờ dữ liệu</div>
+              </article>
+
+              <article class="kpi-card" id="ecg-card-rhr">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon sky" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                      </svg>
+                    </span>
+                    <span data-i18n="ecg.rhr">HR nghỉ / thấp nhất</span>
+                  </span>
+                </div>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="ecg-rhr">—</span>
+                  <span class="kpi-unit">bpm</span>
+                </div>
+                <div class="kpi-meta" id="ecg-rhr-meta">Tổng hợp ngày</div>
+              </article>
+
+              <article class="kpi-card" id="ecg-card-avg">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon teal" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12h4l3-7 4 14 3-7h4"/>
+                      </svg>
+                    </span>
+                    <span data-i18n="ecg.avg">Trung bình H303</span>
+                  </span>
+                </div>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="ecg-avg">—</span>
+                  <span class="kpi-unit">bpm</span>
+                </div>
+                <div class="kpi-meta" id="ecg-avg-meta">Chưa có phiên H303</div>
+              </article>
+
+              <article class="kpi-card" id="ecg-card-hrv">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon indigo" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                      </svg>
+                    </span>
+                    <span data-i18n="vitals.hrv">HRV trung bình</span>
+                  </span>
+                  <span class="status-pill neutral" data-i18n="status.paused">Tạm ẩn</span>
+                </div>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="ecg-hrv">—</span>
+                  <span class="kpi-unit">ms</span>
+                </div>
+                <div class="kpi-meta" data-i18n="vitals.hrvMeta">Tạm ẩn: H303 lặp RR ở 2 Hz</div>
+              </article>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 id="hr-chart-title">Diễn biến nhịp tim ECG</h3>
+                  <span class="card-sub" id="hr-chart-sub">Ngưỡng nghỉ bình thường: 60–100 bpm</span>
+                </div>
+                <span class="tag" id="hr-chart-badge">Đã ghi</span>
               </div>
+              <div class="chart-box tall">
+                <canvas id="chart-hr-daily"></canvas>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 data-i18n="zones.title">Vùng nhịp tim mục tiêu</h3>
+                  <span class="card-sub" id="hr-zones-sub">Thang tỷ lệ theo nhịp tim tối đa</span>
+                </div>
+              </div>
+              <div class="hr-zones" id="hr-zones"></div>
             </div>
           </section>
 
@@ -485,46 +580,9 @@
             </div>
           </section>
 
-          <!-- VITALS PANEL -->
+          <!-- VITALS PANEL (SpO2 YX110 & Activity) -->
           <section class="panel" id="panel-vitals" aria-label="Sinh hiệu">
             <div class="kpi-grid">
-              <article class="kpi-card" id="vital-card-rhr">
-                <div class="kpi-top">
-                  <span class="kpi-title">
-                    <span class="kpi-icon rose" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
-                      </svg>
-                    </span>
-                    <span data-i18n="vitals.rhr">HR nghỉ / thấp nhất</span>
-                  </span>
-                </div>
-                <div class="kpi-value-row">
-                  <span class="kpi-value" id="vt-rhr">—</span>
-                  <span class="kpi-unit">bpm</span>
-                </div>
-                <div class="kpi-meta" id="vt-rhr-meta">Tổng hợp ngày</div>
-              </article>
-
-              <article class="kpi-card" id="vital-card-hrv">
-                <div class="kpi-top">
-                  <span class="kpi-title">
-                    <span class="kpi-icon sky" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-                      </svg>
-                    </span>
-                    <span data-i18n="vitals.hrv">HRV trung bình</span>
-                  </span>
-                  <span class="status-pill neutral" data-i18n="status.paused">Tạm ẩn</span>
-                </div>
-                <div class="kpi-value-row">
-                  <span class="kpi-value" id="vt-hrv">—</span>
-                  <span class="kpi-unit">ms</span>
-                </div>
-                <div class="kpi-meta" data-i18n="vitals.hrvMeta">Tạm ẩn: H303 lặp RR ở 2 Hz</div>
-              </article>
-
               <article class="kpi-card" id="vital-card-spo2">
                 <div class="kpi-top">
                   <span class="kpi-title">
@@ -541,6 +599,42 @@
                   <span class="kpi-unit">%</span>
                 </div>
                 <div class="kpi-meta" id="vt-spo2-meta">Yuwell YX110</div>
+              </article>
+
+              <article class="kpi-card" id="vital-card-pulse">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon rose" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                      </svg>
+                    </span>
+                    <span data-i18n="vitals.pulse">Mạch YX110</span>
+                  </span>
+                </div>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="vt-pulse">—</span>
+                  <span class="kpi-unit">bpm</span>
+                </div>
+                <div class="kpi-meta" id="vt-pulse-meta">Yuwell YX110</div>
+              </article>
+
+              <article class="kpi-card" id="vital-card-samples">
+                <div class="kpi-top">
+                  <span class="kpi-title">
+                    <span class="kpi-icon sky" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                      </svg>
+                    </span>
+                    <span data-i18n="vitals.samples">Mẫu đo YX110</span>
+                  </span>
+                </div>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="vt-samples">—</span>
+                  <span class="kpi-unit" data-i18n="unit.readings">mẫu</span>
+                </div>
+                <div class="kpi-meta" id="vt-samples-meta">—</div>
               </article>
 
               <article class="kpi-card" id="vital-card-active">
@@ -574,17 +668,6 @@
               <div class="chart-box">
                 <canvas id="chart-spo2"></canvas>
               </div>
-            </div>
-
-            <!-- HR Zones -->
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <h3 data-i18n="zones.title">Vùng nhịp tim mục tiêu</h3>
-                  <span class="card-sub" id="hr-zones-sub">Thang tỷ lệ theo nhịp tim tối đa</span>
-                </div>
-              </div>
-              <div class="hr-zones" id="hr-zones"></div>
             </div>
 
             <!-- Workouts -->
@@ -687,6 +770,6 @@
   </div>
 
   <script src="config.js"></script>
-  <script src="app.js?v=29"></script>
+  <script src="app.js?v=30"></script>
 </body>
 </html>

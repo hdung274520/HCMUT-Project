@@ -64,6 +64,7 @@ def _normalize_session(raw: dict[str, Any]) -> dict[str, Any]:
             "duration_seconds": int(m.get("duration_seconds") or 0),
             "heart_rate_bpm": float(v.get("heart_rate_bpm") or 0.0),
             "heart_rate_source": str(v.get("heart_rate_source", "")),
+            "spo2_pct": v.get("spo2_pct"),
             "devices": list(m.get("devices") or []),
             "average_eeg": dict(si.get("average_eeg") or {}),
             "raw_data_s3_key": m.get("raw_data_s3_key"),
@@ -312,8 +313,9 @@ def compute_overall_score(
 
     stype = s["session_type"]
     dur = s["duration_seconds"]
-    has_spo2 = spo2_mean is not None
-    s_spo2 = 100.0 * clamp01((float(spo2_mean) - 90.0) / 8.0) if has_spo2 else None
+    eff_spo2 = spo2_mean if spo2_mean is not None else s.get("spo2_pct")
+    has_spo2 = eff_spo2 is not None
+    s_spo2 = 100.0 * clamp01((float(eff_spo2) - 90.0) / 8.0) if has_spo2 else None
 
     if stype == "workout":
         lo, hi = 0.55 * max_hr, 0.85 * max_hr

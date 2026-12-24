@@ -70,7 +70,7 @@ SESSIONS_DIR = Path(__file__).parent / "sessions"
 raw_file = None
 devices = set()  # schema device names that connected during the session
 active_devices = set()  # schema device names currently connected
-collected = {"h303_bpm": [], "ppg_bpm": [], "rmssd_ms": [], "eeg": []}
+collected = {"h303_bpm": [], "ppg_bpm": [], "rmssd_ms": [], "eeg": [], "yx110_pulse": [], "yx110_spo2": []}
 
 
 def raw(device, uuid, data):
@@ -123,6 +123,8 @@ def make_on_yx110(q):
         raw("yuwell_yx110", characteristic.uuid, data)
         r = parse_yx110(bytes(data))
         if r and r["spo2_pct"] and r["pulse_bpm"]:
+            collected["yx110_pulse"].append(r["pulse_bpm"])
+            collected["yx110_spo2"].append(r["spo2_pct"])
             q.put("spot", now(), {"source": "yuwell_yx110", **r}, "yx110")
     return on_yx110
 
@@ -188,6 +190,7 @@ def flush_session(q, session_type, state, reopen=True):
         state["session_id"], session_type, state["start"], end, snap_devices,
         snap_collected["h303_bpm"], snap_collected["ppg_bpm"],
         snap_collected["rmssd_ms"], snap_collected["eeg"],
+        snap_collected["yx110_pulse"], snap_collected["yx110_spo2"],
     )
     save_summary(q, SESSIONS_DIR, summary)
 
@@ -231,15 +234,19 @@ async def features_loop(q, session_type="meditation", roll_seconds=0.0, state=No
 
 
 def save_summary(q, sessions_dir, summary):
-    """Persist summary JSON and enqueue upload unless the session recorded no heart rate (HR = 0)."""
+    """Persist summary JSON and enqueue upload when at least one sensor recorded valid data."""
     meta = summary["metadata"]
-    hr = summary["summary_insights"]["average_vitals"]["heart_rate_bpm"]
-    if not hr:
+    vitals = summary["summary_insights"]["average_vitals"]
+    hr = vitals["heart_rate_bpm"]
+    spo2 = vitals.get("spo2_pct")
+    has_eeg = any((summary["summary_insights"].get("average_eeg") or {}).values())
+    if not hr and not spo2 and not has_eeg:
         print(f"Session {meta['session_id']} skipped: no heart rate ({meta['duration_seconds']} s)", flush=True)
         return False
     (sessions_dir / f"{meta['session_id']}_summary.json").write_text(json.dumps(summary, indent=2))
     q.put("session", meta["timestamp_start"], summary)
-    print(f"Session {meta['session_id']} saved: {meta['duration_seconds']} s, HR {hr}", flush=True)
+    extra = f", SpO2 {spo2}%" if spo2 else ""
+    print(f"Session {meta['session_id']} saved: {meta['duration_seconds']} s, HR {hr}{extra}", flush=True)
     return True
 
 

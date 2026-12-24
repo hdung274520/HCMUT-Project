@@ -10,6 +10,7 @@ const I18N = {
     'brand.sub': 'Theo dõi Sinh lý',
     'nav.label': 'Không gian làm việc',
     'nav.overview': 'Tổng quan',
+    'nav.ecg': 'ECG',
     'nav.sleep': 'EEG & Giấc ngủ',
     'nav.vitals': 'Sinh hiệu',
     'nav.alerts': 'Cảnh báo',
@@ -107,6 +108,7 @@ const I18N = {
     'snapshot.noSession': 'Chưa có phiên đo',
     'snapshot.duration': 'Thời lượng',
     'snapshot.avgHr': 'HR TB',
+    'snapshot.spo2': 'SpO₂ TB',
     'snapshot.hrSource': 'Nguồn HR',
     'snapshot.archive': 'Lưu trữ thô',
     'snapshot.s3': 'S3 Gzip',
@@ -116,17 +118,19 @@ const I18N = {
     'snapshot.activeMin': 'Phút vận động',
     'snapshot.calories': 'Calo',
     'sessions.title': 'Các phiên gần đây',
-    'sessions.sub': 'Bấm một dòng để xem phổ EEG chi tiết',
+    'sessions.sub': 'Lưu đủ 3 cảm biến · bấm một dòng để xem chi tiết',
     'table.start': 'Thời gian',
     'table.type': 'Loại',
     'table.sensors': 'Cảm biến',
     'table.duration': 'Thời lượng',
     'table.hr': 'HR TB',
+    'table.spo2': 'SpO₂',
+    'table.score': 'Điểm',
     'table.archive': 'Lưu trữ',
     'table.loading': 'Đang tải các phiên đo...',
     'table.empty': 'Chưa có phiên đo nào',
-    'table.inspectHint': 'Xem phiên này trong mục EEG & Giấc ngủ',
-    'insights.title': 'Nhận định nhanh',
+    'table.inspectHint': 'Xem chi tiết phiên đo này',
+    'insights.title': 'Đánh giá chung',
     'insights.sub': 'Tổng hợp trực tiếp từ số đo thực tế',
     'insights.sampleAi': 'AI mẫu',
     'insights.sessionAi': 'AI phiên đo',
@@ -172,9 +176,18 @@ const I18N = {
     'vitals.hrvMeta': 'Tạm ẩn: H303 lặp RR ở 2 Hz',
     'vitals.spo2': 'SpO₂ gần nhất / TB',
     'vitals.spo2Latest': 'Đo spot gần nhất · {ts}',
+    'vitals.pulse': 'Mạch YX110',
+    'vitals.samples': 'Mẫu đo YX110',
+    'vitals.spo2Range': 'Khoảng SpO₂: {min}–{max}%',
     'vitals.activity': 'Thời lượng vận động',
     'vitals.calUnit': 'kcal tiêu hao',
     'unit.min': 'phút',
+    'unit.readings': 'mẫu',
+    'ecg.hr': 'Nhịp tim ECG',
+    'ecg.rhr': 'HR nghỉ / thấp nhất',
+    'ecg.avg': 'Trung bình H303',
+    'ecg.noH303': 'Chưa có phiên H303',
+    'ecg.sessionsRange': '{min}–{max} bpm · {n} phiên',
     'spo2.title': 'Số đo SpO₂ (Yuwell YX110)',
     'spo2.sub': 'Gộp 1 giá trị mỗi phút · đường nét đứt ngưỡng 95%',
     'spo2.buckets': '{n} mốc phút',
@@ -241,6 +254,7 @@ const I18N = {
     'brand.sub': 'Physiological Telemetry',
     'nav.label': 'Workspace',
     'nav.overview': 'Overview',
+    'nav.ecg': 'ECG',
     'nav.sleep': 'EEG & Sleep',
     'nav.vitals': 'Vitals',
     'nav.alerts': 'Alerts',
@@ -338,6 +352,7 @@ const I18N = {
     'snapshot.noSession': 'No session recorded',
     'snapshot.duration': 'Duration',
     'snapshot.avgHr': 'Avg HR',
+    'snapshot.spo2': 'Avg SpO₂',
     'snapshot.hrSource': 'HR Source',
     'snapshot.archive': 'Raw Archive',
     'snapshot.s3': 'S3 Gzip',
@@ -347,17 +362,19 @@ const I18N = {
     'snapshot.activeMin': 'Active minutes',
     'snapshot.calories': 'Calories',
     'sessions.title': 'Recent Sessions',
-    'sessions.sub': 'Click a session row to inspect EEG bands',
+    'sessions.sub': 'All 3 sensors · click a row to inspect',
     'table.start': 'Start Time',
     'table.type': 'Type',
     'table.sensors': 'Sensors',
     'table.duration': 'Duration',
     'table.hr': 'Avg HR',
+    'table.spo2': 'SpO₂',
+    'table.score': 'Score',
     'table.archive': 'Archive',
     'table.loading': 'Loading sessions...',
     'table.empty': 'No sessions found',
-    'table.inspectHint': 'Inspect session in EEG & Sleep',
-    'insights.title': 'Clinical Insights',
+    'table.inspectHint': 'Inspect this session',
+    'insights.title': 'General Assessment',
     'insights.sub': 'Derived strictly from loaded metrics',
     'insights.sampleAi': 'Sample AI',
     'insights.sessionAi': 'Session AI',
@@ -403,9 +420,18 @@ const I18N = {
     'vitals.hrvMeta': 'Hidden: H303 sends repeated RR at 2 Hz',
     'vitals.spo2': 'Latest / Avg SpO₂',
     'vitals.spo2Latest': 'Latest spot · {ts}',
+    'vitals.pulse': 'YX110 Pulse',
+    'vitals.samples': 'YX110 Readings',
+    'vitals.spo2Range': 'SpO₂ range: {min}–{max}%',
     'vitals.activity': 'Activity Load',
     'vitals.calUnit': 'kcal burned',
     'unit.min': 'min',
+    'unit.readings': 'samples',
+    'ecg.hr': 'ECG Heart Rate',
+    'ecg.rhr': 'Resting / Lowest HR',
+    'ecg.avg': 'H303 Average',
+    'ecg.noH303': 'No H303 session yet',
+    'ecg.sessionsRange': '{min}–{max} bpm · {n} sessions',
     'spo2.title': 'SpO₂ Readings (Yuwell YX110)',
     'spo2.sub': 'Aggregated to 1 reading per minute · dashed clinical threshold at 95%',
     'spo2.buckets': '{n} min buckets',
@@ -1256,6 +1282,7 @@ function switchPanel(target) {
   panelHeading.textContent = t(`nav.${target}`);
 
   if (target === 'overview') renderOverview();
+  if (target === 'ecg') renderEcg();
   if (target === 'sleep') renderSleep();
   if (target === 'vitals') renderVitals();
   if (target === 'alerts') renderAlerts();
@@ -1493,10 +1520,63 @@ function renderOverview() {
     );
   }
 
-  renderHRDailyChart();
   renderSessionSnapshot(eegSession || sessionData);
   renderRecentSessionsTable();
   renderInsights();
+}
+
+// ========== ECG Panel ==========
+function renderEcg() {
+  if (!vitalsData) return;
+  const ds = vitalsData.daily_summary || {};
+  const hrLog = vitalsData.heart_rate_log || [];
+  const h303Sessions = sessionsList.filter(
+    s => s.summary_insights?.average_vitals?.heart_rate_source === 'magene_h303'
+      && Number(s.summary_insights?.average_vitals?.heart_rate_bpm) > 0
+  );
+  const h303Bpms = h303Sessions.map(s => Number(s.summary_insights.average_vitals.heart_rate_bpm));
+
+  const latestH303 = h303Sessions[0];
+  const ecgHrVal = latestH303
+    ? Math.round(Number(latestH303.summary_insights.average_vitals.heart_rate_bpm))
+    : (!DEMO && latestData?.heart_rate?.bpm
+      ? Number(latestData.heart_rate.bpm)
+      : (hrLog.length ? Number(hrLog[hrLog.length - 1].bpm) : null));
+  const ecgHrMeta = latestH303
+    ? `Magene H303 · ${formatVNTime(latestH303.metadata?.timestamp_start)}`
+    : (!DEMO && latestData?.heart_rate
+      ? `${formatDevice(latestData.heart_rate.source_device)} · ${formatVNTime(latestData.heart_rate.timestamp)}`
+      : (hrLog.length ? `${formatDevice(hrLog[hrLog.length - 1].source_device)} · ${formatVNTime(hrLog[hrLog.length - 1].timestamp)}` : t('kpi.noReadings')));
+  const eSt = hrStatus(ecgHrVal);
+  document.getElementById('ecg-hr').textContent = ecgHrVal ?? '—';
+  document.getElementById('ecg-hr-meta').textContent = ecgHrMeta;
+  setPill(document.getElementById('ecg-hr-status'), eSt.cls, eSt.label);
+
+  const rhrVal = ds.resting_heart_rate_bpm ?? (h303Bpms.length ? Math.round(Math.min(...h303Bpms)) : null);
+  document.getElementById('ecg-rhr').textContent = rhrVal ?? '—';
+  document.getElementById('ecg-rhr-meta').textContent = vitalsData.metadata?.date
+    ? t('vitals.rhrDay', { date: vitalsData.metadata.date })
+    : (h303Bpms.length ? 'Magene H303' : t('vitals.rhrNone'));
+
+  if (h303Bpms.length) {
+    const mean = Math.round(h303Bpms.reduce((a, b) => a + b, 0) / h303Bpms.length);
+    document.getElementById('ecg-avg').textContent = mean;
+    document.getElementById('ecg-avg-meta').textContent = t('ecg.sessionsRange', {
+      min: Math.round(Math.min(...h303Bpms)),
+      max: Math.round(Math.max(...h303Bpms)),
+      n: h303Bpms.length,
+    });
+  } else {
+    document.getElementById('ecg-avg').textContent = '—';
+    document.getElementById('ecg-avg-meta').textContent = t('ecg.noH303');
+  }
+
+  // shortcut: H303 RR repeats at a fixed 2 Hz, so session hrv_ms is not a real HRV (04_Data/gateway/session.py);
+  // show it again once beat-to-beat RR or PPG HRV exists.
+  document.getElementById('ecg-hrv').textContent = '--';
+
+  renderHRDailyChart();
+  renderHRZones();
 }
 
 function renderHRDailyChart() {
@@ -1661,12 +1741,12 @@ function renderSessionSnapshot(targetSession) {
         <span class="snapshot-val">${v.heart_rate_bpm ? `${esc(v.heart_rate_bpm)} bpm` : '—'}</span>
       </div>
       <div class="snapshot-cell">
-        <span class="snapshot-label">${esc(t('snapshot.hrSource'))}</span>
-        <span class="snapshot-val">${esc(formatDevice(v.heart_rate_source))}</span>
+        <span class="snapshot-label">${esc(t('snapshot.spo2'))}</span>
+        <span class="snapshot-val">${v.spo2_pct ? `${esc(v.spo2_pct)}%` : '—'}</span>
       </div>
       <div class="snapshot-cell">
         <span class="snapshot-label">${esc(t('snapshot.archive'))}</span>
-        <span class="snapshot-val">${esc(meta.raw_data_s3_key ? t('snapshot.s3') : t('snapshot.pending'))}</span>
+        <span class="snapshot-val">${esc(meta.raw_data_s3_key ? t('snapshot.s3') : (isPiMode() && meta.session_id && meta.session_id !== '—' ? 'Pi 4' : t('snapshot.pending')))}</span>
       </div>
     </div>
     <div class="chip-row">${devices}</div>
@@ -1722,18 +1802,21 @@ function renderRecentSessionsTable() {
 
   badge.textContent = String(sessionsList.length);
   if (!sessionsList.length) {
-    tbody.innerHTML = `<tr class="non-clickable"><td colspan="6" class="empty-cell">${esc(t('table.empty'))}</td></tr>`;
+    tbody.innerHTML = `<tr class="non-clickable"><td colspan="8" class="empty-cell">${esc(t('table.empty'))}</td></tr>`;
     return;
   }
 
   tbody.innerHTML = sessionsList.map((s, idx) => {
     const m = s.metadata || {};
-    const v = s.summary_insights?.average_vitals || {};
+    const si = s.summary_insights || {};
+    const v = si.average_vitals || {};
     const hr = Number(v.heart_rate_bpm || 0);
-    const devices = (m.devices || []).map(d => d === 'magene_h303' ? 'H303' : d === 'muse2' ? 'Muse 2' : d).join(', ') || '—';
+    const spo2 = Number(v.spo2_pct || 0);
+    const score = Number(si.overall_score || 0);
+    const devices = (m.devices || []).map(d => d === 'magene_h303' ? 'H303' : d === 'muse2' ? 'Muse 2' : d === 'yuwell_yx110' ? 'YX110' : d).join(', ') || '—';
     const archive = m.raw_data_s3_key
       ? '<span class="status-pill normal">S3</span>'
-      : (DEMO ? `<span class="status-pill neutral">${esc(t('snapshot.sample'))}</span>` : '<span class="status-pill neutral">—</span>');
+      : (DEMO ? `<span class="status-pill neutral">${esc(t('snapshot.sample'))}</span>` : (isPiMode() ? '<span class="status-pill info">Pi 4</span>' : '<span class="status-pill neutral">—</span>'));
     return `
       <tr data-session-idx="${idx}" title="${esc(t('table.inspectHint'))}">
         <td class="mono">${esc(formatVNTime(m.timestamp_start))}</td>
@@ -1741,6 +1824,8 @@ function renderRecentSessionsTable() {
         <td>${esc(devices)}</td>
         <td class="num">${esc(formatDuration(m.duration_seconds))}</td>
         <td class="num">${hr > 0 ? `${hr} bpm` : '—'}</td>
+        <td class="num">${spo2 > 0 ? `${spo2}%` : '—'}</td>
+        <td class="num">${score > 0 ? score : '—'}</td>
         <td>${archive}</td>
       </tr>`;
   }).join('');
@@ -1748,10 +1833,12 @@ function renderRecentSessionsTable() {
   tbody.querySelectorAll('tr[data-session-idx]').forEach(row => {
     row.addEventListener('click', () => {
       const idx = Number(row.dataset.sessionIdx);
-      if (sessionsList[idx]) {
-        selectedSession = sessionsList[idx];
-        switchPanel('sleep');
-      }
+      const s = sessionsList[idx];
+      if (!s) return;
+      selectedSession = s;
+      if (hasEegData(s)) switchPanel('sleep');
+      else if ((s.metadata?.devices || []).includes('magene_h303')) switchPanel('ecg');
+      else switchPanel('vitals');
     });
   });
 }
@@ -2184,11 +2271,7 @@ function renderSleepVitals(session) {
 function renderVitals() {
   const ds = vitalsData?.daily_summary || {};
   const act = vitalsData?.activities || {};
-  document.getElementById('vt-rhr').textContent = ds.resting_heart_rate_bpm ?? '—';
-  document.getElementById('vt-rhr-meta').textContent = vitalsData?.metadata?.date ? t('vitals.rhrDay', { date: vitalsData.metadata.date }) : t('vitals.rhrNone');
-  // shortcut: H303 RR repeats at a fixed 2 Hz, so session hrv_ms is not a real HRV (04_Data/gateway/session.py);
-  // show it again once beat-to-beat RR or PPG HRV exists.
-  document.getElementById('vt-hrv').textContent = '--';
+  const spotLog = recentMeasurements.length ? recentMeasurements : (vitalsData?.blood_oxygen_log || []);
 
   const spo2Val = ds.average_blood_oxygen_pct ?? latestData?.spo2?.spo2_pct ?? null;
   document.getElementById('vt-spo2').textContent = spo2Val ?? '—';
@@ -2196,10 +2279,23 @@ function renderVitals() {
     ? t('kpi.dailyAvg', { date: vitalsData.metadata?.date })
     : (latestData?.spo2 ? t('vitals.spo2Latest', { ts: formatVNTime(latestData.spo2.timestamp) }) : t('kpi.noSpo2'));
 
+  const latestPulseItem = latestData?.spo2?.pulse_bpm
+    ? latestData.spo2
+    : spotLog.find(m => Number(m?.pulse_bpm) > 0);
+  document.getElementById('vt-pulse').textContent = latestPulseItem?.pulse_bpm ? Math.round(Number(latestPulseItem.pulse_bpm)) : '—';
+  document.getElementById('vt-pulse-meta').textContent = latestPulseItem?.timestamp
+    ? `${formatDevice(latestPulseItem.source_device || 'yuwell_yx110')} · ${formatVNTime(latestPulseItem.timestamp)}`
+    : 'Yuwell YX110';
+
+  const spo2Vals = spotLog.map(m => Number(m?.spo2_pct)).filter(n => Number.isFinite(n) && n > 0);
+  document.getElementById('vt-samples').textContent = spotLog.length;
+  document.getElementById('vt-samples-meta').textContent = spo2Vals.length
+    ? t('vitals.spo2Range', { min: Math.min(...spo2Vals), max: Math.max(...spo2Vals) })
+    : t('kpi.noSpo2');
+
   document.getElementById('vt-active').textContent = act.active_minutes ?? 0;
   document.getElementById('vt-cal').textContent = (act.calories_burned_kcal ?? 0).toLocaleString();
 
-  renderHRZones();
   renderSpO2Chart();
   renderWorkouts();
 }

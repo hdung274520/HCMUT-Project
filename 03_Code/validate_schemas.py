@@ -287,6 +287,61 @@ def run_tests():
         print(f" -> ERROR: Lỗi xác thực Workout: {err.message}")
         return False
 
+    # Giả lập phiên đo 3 thiết bị (Muse 2 + H303 + YX110) và phiên chỉ YX110
+    mock_3dev_session = {
+        "metadata": {
+            "session_id": "sess_3dev_004",
+            "session_type": "meditation",
+            "timestamp_start": "2026-12-24T05:00:00Z",
+            "timestamp_end": "2026-12-24T05:05:00Z",
+            "duration_seconds": 300,
+            "devices": ["magene_h303", "muse2", "yuwell_yx110"],
+            "user_context": {}
+        },
+        "summary_insights": {
+            "overall_score": 88,
+            "average_vitals": {
+                "heart_rate_bpm": 70.0,
+                "hrv_ms": 0.0,
+                "heart_rate_source": "magene_h303",
+                "spo2_pct": 98.5
+            },
+            "average_eeg": { "alpha": 0.15, "beta": 0.18, "theta": 0.22, "delta": 0.45 },
+            "alerts": []
+        },
+        "cognitive_states": { "state_distribution": {}, "state_blocks": [] }
+    }
+    mock_yx110_session = {
+        "metadata": {
+            "session_id": "sess_yx110_005",
+            "session_type": "meditation",
+            "timestamp_start": "2026-12-24T05:10:00Z",
+            "timestamp_end": "2026-12-24T05:15:00Z",
+            "duration_seconds": 300,
+            "devices": ["yuwell_yx110"],
+            "user_context": {}
+        },
+        "summary_insights": {
+            "overall_score": 85,
+            "average_vitals": {
+                "heart_rate_bpm": 74.0,
+                "hrv_ms": 0.0,
+                "heart_rate_source": "yuwell_yx110",
+                "spo2_pct": 99.0
+            },
+            "average_eeg": { "alpha": 0.0, "beta": 0.0, "theta": 0.0, "delta": 0.0 },
+            "alerts": []
+        },
+        "cognitive_states": { "state_distribution": {}, "state_blocks": [] }
+    }
+    try:
+        validate(instance=mock_3dev_session, schema=session_schema)
+        validate(instance=mock_yx110_session, schema=session_schema)
+        print(" -> SUCCESS: Dữ liệu phiên 3 thiết bị & phiên chỉ YX110 hợp lệ.")
+    except jsonschema.exceptions.ValidationError as err:
+        print(f" -> ERROR: Lỗi xác thực phiên 3 thiết bị/YX110: {err.message}")
+        return False
+
     # 3. Kiểm thử Daily Vitals Schema
     print("\n3. Kiểm tra Daily Vitals Schema...")
     daily_schema = load_schema("daily_vitals_schema.json")
