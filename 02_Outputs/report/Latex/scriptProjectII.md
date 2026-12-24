@@ -172,11 +172,12 @@
 
 **Trên slide**
 - Chỉ dặn quy tắc, model 0.5b: đúng 0/9
-- Liệt kê từng sự thật, model 1.5b: đúng 9/9
+- Cùng model 0.5b, liệt kê từng sự thật: 8/9
+- Model 1.5b, liệt kê từng sự thật: 9/9
 - EC2: trung vị 4,34 s mỗi lượt (đã đo)
 - Pi 4: khoảng 6-11 s (ước tính)
 
-**Lời dẫn:** "Vấn đề lớn nhất của mô hình nhỏ là bịa số. Khi liệt kê thẳng từng sự thật, kể cả chỉ số chưa đo, mô hình 1.5b trả lời đúng cả chín lần. Về tốc độ, trên EC2 em đo được trung vị 4,34 giây. Trên Pi mới là con số ước tính."
+**Lời dẫn:** "Vấn đề lớn nhất của mô hình nhỏ là bịa số. Chỉ cần liệt kê thẳng từng sự thật, kể cả chỉ số chưa đo, mô hình 0.5b đã từ không đúng lần nào lên đúng tám trên chín, còn 1.5b đúng cả chín lần. Về tốc độ, trên EC2 em đo được trung vị 4,34 giây. Trên Pi mới là con số ước tính."
 
 ## Slide 16. Một Web Dashboard cho cả hai pipeline (45 giây)
 
