@@ -214,3 +214,4 @@ packaged.yaml
 # AI tooling
 .claude/
 .agents/skills/
+04_Data/muse2/do_eeg.sh
