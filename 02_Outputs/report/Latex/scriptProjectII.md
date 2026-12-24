@@ -16,9 +16,9 @@
 **Lấy hình**
 
 - Ảnh có sẵn: `figures/`, `../01_Report_Week45/figures/` (`alpha-psd.pdf`, `nhip-tim.pdf`), `../04_Report_Week48/figures/anomaly_detection_comparison.png`.
-- Sơ đồ vẽ bằng LaTeX: cắt từ `ProjectII.pdf`. Trang PDF: sơ đồ tổng quan 14, điện cực 20, xử lý EEG 23, trợ lý 29, pipeline Pi 37, pipeline AWS 45.
+- Sơ đồ vẽ bằng LaTeX: cắt từ `ProjectII.pdf`. Trang PDF: sơ đồ tổng quan 19, điện cực 25, xử lý EEG 28, trợ lý 34, pipeline Pi 42, pipeline AWS 50.
   ```bash
-  pdftoppm -r 250 -f 14 -l 14 -png ProjectII.pdf sodo
+  pdftoppm -r 250 -f 19 -l 19 -png ProjectII.pdf sodo
   ```
 - Ảnh thật chụp Pi và ba thiết bị: nên tự chụp thêm, dùng ở slide 4.
 
@@ -86,7 +86,7 @@
 
 ## Slide 7. EEG trên Muse 2: bốn điện cực khô (45 giây)
 
-**Trên slide:** hình vị trí điện cực (trang 20)
+**Trên slide:** hình vị trí điện cực (trang 25)
 - TP9, TP10 sau tai: thấy rõ Alpha
 - AF7, AF8 trán: dễ nhiễu chớp mắt
 - Năm dải: delta, theta, alpha, beta, gamma
@@ -95,7 +95,7 @@
 
 ## Slide 8. Mỗi giây trích 72 đặc trưng và loại kênh nhiễu (1 phút)
 
-**Trên slide:** sơ đồ xử lý EEG (trang 23)
+**Trên slide:** sơ đồ xử lý EEG (trang 28)
 - Cửa sổ 4 s, Notch 50 Hz, lọc thông cao 1 Hz
 - 15 đặc trưng phổ + 3 Hjorth, nhân 4 kênh
 - Kênh phẳng hoặc lệch quá 150 µV: không tính vào trung bình phiên
@@ -158,7 +158,7 @@
 
 ## Slide 14. Trợ lý giọng nói: cùng kiến trúc, khác cỡ mô hình (1 phút)
 
-**Trên slide:** sơ đồ STT, LLM, TTS (trang 29)
+**Trên slide:** sơ đồ STT, LLM, TTS (trang 34)
 
 | | Pi 4 | EC2 |
 |---|---|---|
@@ -190,7 +190,7 @@
 
 ## Slide 17. Mất mạng không mất dữ liệu (45 giây)
 
-**Trên slide:** sơ đồ AWS (trang 45)
+**Trên slide:** sơ đồ AWS (trang 50)
 - Hàng đợi SQLite, gửi bù không trùng
 - Thử ngắt Wi-Fi thật: gửi bù đúng một lần
 - Dữ liệu thô nén còn 16,2% trên S3
