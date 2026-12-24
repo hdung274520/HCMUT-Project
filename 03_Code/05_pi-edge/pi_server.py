@@ -65,6 +65,7 @@ CORS_ORIGIN_REGEX = (
 _CORS_ORIGIN_RE = re.compile(CORS_ORIGIN_REGEX)
 VALID_DEVICES = ("muse2", "h303", "yx110")
 VALID_SESSION_TYPES = ("sleep", "meditation", "focus", "stress", "workout")
+DEFAULT_ROLL_MINUTES = 5.0
 _DEV_LOG_RE = re.compile(r"\[(muse2|h303|yx110)\]\s+(.*)$", re.IGNORECASE)
 
 
@@ -107,6 +108,9 @@ class GatewayManager:
         self._logs: deque[str] = deque(maxlen=25)
         self._session_type = "meditation"
         self._started_at: float | None = None
+        self._chunk_started_at: float | None = None
+        self._roll_minutes: float = DEFAULT_ROLL_MINUTES
+        self._saved_sessions_count: int = 0
         self._last_session_msg = ""
 
     def _is_running_unlocked(self) -> bool:
@@ -119,6 +123,9 @@ class GatewayManager:
         self._logs.append(text)
         if text.startswith("Session "):
             self._last_session_msg = text
+            self._chunk_started_at = time.time()
+            if " saved:" in text:
+                self._saved_sessions_count += 1
             return
         m = _DEV_LOG_RE.search(text)
         if not m:
@@ -143,10 +150,15 @@ class GatewayManager:
                 with self._lock:
                     self._parse_line_unlocked(line)
         finally:
+            try:
+                proc.stdout.close()
+            except OSError:
+                pass
             with self._lock:
                 if self._proc is proc:
                     self._proc = None
                     self._started_at = None
+                    self._chunk_started_at = None
                     self._enabled.clear()
                     for dev in VALID_DEVICES:
                         if self._states[dev] != "error":
@@ -155,11 +167,15 @@ class GatewayManager:
     def _status_unlocked(self) -> dict[str, Any]:
         running = self._is_running_unlocked()
         elapsed = int(time.time() - self._started_at) if (running and self._started_at) else 0
+        chunk_elapsed = int(time.time() - self._chunk_started_at) if (running and self._chunk_started_at) else 0
         return {
             "running": running,
             "gateway_available": (self.gateway_dir / "gateway.py").exists(),
             "session_type": self._session_type,
             "elapsed_seconds": elapsed,
+            "chunk_elapsed_seconds": chunk_elapsed,
+            "roll_minutes": self._roll_minutes,
+            "saved_sessions_count": self._saved_sessions_count,
             "last_session_msg": self._last_session_msg,
             "devices": {
                 d: {
@@ -176,12 +192,20 @@ class GatewayManager:
         with self._lock:
             return self._status_unlocked()
 
-    def connect(self, devices: list[str], session_type: str = "meditation") -> dict[str, Any]:
+    def connect(
+        self,
+        devices: list[str],
+        session_type: str = "meditation",
+        roll_minutes: float = DEFAULT_ROLL_MINUTES,
+    ) -> dict[str, Any]:
         ordered = list(dict.fromkeys(d.strip().lower() for d in devices if d and d.strip()))
         if not ordered or any(d not in VALID_DEVICES for d in ordered):
             raise ValueError(f"invalid devices (expected subset of {VALID_DEVICES})")
         if session_type not in VALID_SESSION_TYPES:
             raise ValueError(f"invalid session_type (expected one of {VALID_SESSION_TYPES})")
+        roll = float(roll_minutes)
+        if not (0.0 <= roll <= 120.0):
+            raise ValueError("roll_minutes must be between 0 and 120")
         script = self.gateway_dir / "gateway.py"
         if not script.exists():
             raise FileNotFoundError(f"gateway.py not found at {script}")
@@ -189,23 +213,28 @@ class GatewayManager:
         with self._lock:
             if not self._is_running_unlocked():
                 self._session_type = session_type
+                self._roll_minutes = roll
+                self._saved_sessions_count = 0
                 self._enabled = set(ordered)
                 self._last_session_msg = ""
                 for d in VALID_DEVICES:
                     self._states[d] = "scanning" if d in self._enabled else "idle"
                     self._last_event[d] = ""
                 env = {**os.environ, "QUEUE_DB_PATH": str(self.db_path)}
+                cmd = [
+                    self.gateway_python,
+                    "-u",
+                    str(script),
+                    "--type",
+                    session_type,
+                    "--devices",
+                    ",".join(ordered),
+                    "--control",
+                ]
+                if roll > 0:
+                    cmd.extend(["--roll-minutes", str(roll)])
                 proc = subprocess.Popen(
-                    [
-                        self.gateway_python,
-                        "-u",
-                        str(script),
-                        "--type",
-                        session_type,
-                        "--devices",
-                        ",".join(ordered),
-                        "--control",
-                    ],
+                    cmd,
                     cwd=str(self.gateway_dir),
                     env=env,
                     stdin=subprocess.PIPE,
@@ -215,7 +244,9 @@ class GatewayManager:
                     bufsize=1,
                 )
                 self._proc = proc
-                self._started_at = time.time()
+                now_t = time.time()
+                self._started_at = now_t
+                self._chunk_started_at = now_t
                 threading.Thread(target=self._reader_loop, args=(proc,), daemon=True).start()
             else:
                 proc = self._proc
@@ -272,6 +303,11 @@ class GatewayManager:
                 proc_to_stop.stdin.flush()
             except OSError:
                 pass
+            finally:
+                try:
+                    proc_to_stop.stdin.close()
+                except OSError:
+                    pass
         try:
             proc_to_stop.wait(timeout=2.5)
         except subprocess.TimeoutExpired:
@@ -292,6 +328,7 @@ class GatewayManager:
             if self._proc is proc_to_stop:
                 self._proc = None
                 self._started_at = None
+                self._chunk_started_at = None
                 self._enabled.clear()
             for d in VALID_DEVICES:
                 self._states[d] = "idle"
@@ -697,8 +734,9 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
             raise HTTPException(status_code=400, detail="expected device or devices list")
         session_type = str(body.get("session_type") or "meditation")
         try:
-            return await asyncio.to_thread(gateway_mgr.connect, raw_devs, session_type)
-        except ValueError as exc:
+            roll_minutes = float(body["roll_minutes"]) if body.get("roll_minutes") is not None else DEFAULT_ROLL_MINUTES
+            return await asyncio.to_thread(gateway_mgr.connect, raw_devs, session_type, roll_minutes)
+        except (ValueError, TypeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         except FileNotFoundError as exc:
             raise HTTPException(status_code=503, detail=str(exc))

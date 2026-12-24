@@ -213,6 +213,7 @@ class PiEdgeTests(unittest.TestCase):
                 textwrap.dedent(
                     """\
                     import sys
+                    assert "--roll-minutes" in sys.argv, f"missing --roll-minutes in {sys.argv}"
                     print("11:00:00 [h303] scanning", flush=True)
                     print("11:00:00 [h303] connected", flush=True)
                     for line in sys.stdin:
@@ -222,6 +223,7 @@ class PiEdgeTests(unittest.TestCase):
                         cmd = parts[0]
                         if cmd == "connect" and len(parts) >= 2:
                             print(f"11:00:01 [{parts[1]}] connected", flush=True)
+                            print("Session chunk_01 saved: 300 s, HR 72", flush=True)
                         elif cmd == "disconnect" and len(parts) >= 2:
                             print(f"11:00:02 [{parts[1]}] disconnected", flush=True)
                         elif cmd == "stop":
@@ -246,6 +248,7 @@ class PiEdgeTests(unittest.TestCase):
                     time.sleep(0.05)
                 st = mgr.status()
                 self.assertTrue(st["running"])
+                self.assertEqual(st["roll_minutes"], 5.0)
                 self.assertEqual(st["devices"]["h303"]["state"], "connected")
                 self.assertEqual(st["devices"]["muse2"]["state"], "idle")
 
@@ -253,10 +256,12 @@ class PiEdgeTests(unittest.TestCase):
                 deadline = time.time() + 3.0
                 while time.time() < deadline:
                     st = mgr.status()
-                    if st["devices"]["yx110"]["state"] == "connected":
+                    if st["devices"]["yx110"]["state"] == "connected" and st["saved_sessions_count"] >= 1:
                         break
                     time.sleep(0.05)
                 st = mgr.status()
+                self.assertTrue(st["running"])
+                self.assertGreaterEqual(st["saved_sessions_count"], 1)
                 self.assertEqual(st["devices"]["h303"]["state"], "connected")
                 self.assertEqual(st["devices"]["yx110"]["state"], "connected")
 

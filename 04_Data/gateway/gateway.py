@@ -65,9 +65,11 @@ eeg = {c: deque(maxlen=EEG_HZ * 4) for c in CHANNELS}
 ppg = deque(maxlen=PPG_HZ * 30)
 rr = deque()  # (monotonic time, rr_ms)
 h303_bpm = None
+h303_last_seen = 0.0
 SESSIONS_DIR = Path(__file__).parent / "sessions"
 raw_file = None
 devices = set()  # schema device names that connected during the session
+active_devices = set()  # schema device names currently connected
 collected = {"h303_bpm": [], "ppg_bpm": [], "rmssd_ms": [], "eeg": []}
 
 
@@ -108,11 +110,12 @@ def on_muse(characteristic, data):
 
 
 def on_h303(characteristic, data):
-    global h303_bpm
+    global h303_bpm, h303_last_seen
     raw("magene_h303", characteristic.uuid, data)
     r = parse_heart_rate(bytes(data))
     h303_bpm = r["pulse_bpm"]
-    rr.extend((time.monotonic(), v) for v in r["rr_ms"])
+    h303_last_seen = time.monotonic()
+    rr.extend((h303_last_seen, v) for v in r["rr_ms"])
 
 
 def make_on_yx110(q):
@@ -136,10 +139,12 @@ async def run_device(key, find, notify, on_connect=None):
             if device is None:
                 log(key, "not found, retrying")
                 continue
+            schema_name = {"h303": "magene_h303", "yx110": "yuwell_yx110"}.get(key, key)
             try:
                 async with BleakClient(device) as client:
                     log(key, "connected")
-                    devices.add({"h303": "magene_h303", "yx110": "yuwell_yx110"}.get(key, key))
+                    devices.add(schema_name)
+                    active_devices.add(schema_name)
                     for uuid, handler in notify.items():
                         await client.start_notify(uuid, handler)
                     if on_connect:
@@ -149,6 +154,8 @@ async def run_device(key, find, notify, on_connect=None):
                     log(key, "disconnected")
             except Exception as exc:
                 log(key, f"error: {exc}")
+            finally:
+                active_devices.discard(schema_name)
             await asyncio.sleep(2)
     except asyncio.CancelledError:
         log(key, "disconnected")
@@ -161,7 +168,41 @@ async def start_muse(client):
         await asyncio.sleep(0.2)
 
 
-async def features_loop(q):
+def flush_session(q, session_type, state, reopen=True):
+    """Close current raw log, save session summary, and optionally roll into a new chunk."""
+    global raw_file
+    old = raw_file
+    raw_file = None
+    if old and not old.closed:
+        old.close()
+
+    snap_collected = {k: list(v) for k, v in collected.items()}
+    snap_devices = set(devices)
+    for v in collected.values():
+        v.clear()
+    devices.clear()
+    devices.update(active_devices)
+
+    end = datetime.now(timezone.utc)
+    summary = summarize(
+        state["session_id"], session_type, state["start"], end, snap_devices,
+        snap_collected["h303_bpm"], snap_collected["ppg_bpm"],
+        snap_collected["rmssd_ms"], snap_collected["eeg"],
+    )
+    save_summary(q, SESSIONS_DIR, summary)
+
+    if reopen:
+        next_start = end
+        next_id = f"{next_start.astimezone():%Y%m%d_%H%M%S}"
+        if next_id == state["session_id"]:
+            next_id = f"{next_id}_{int(next_start.microsecond // 1000):03d}"
+        state["start"] = next_start
+        state["mono"] = time.monotonic()
+        state["session_id"] = next_id
+        raw_file = open(SESSIONS_DIR / f"{next_id}.jsonl", "w")
+
+
+async def features_loop(q, session_type="meditation", roll_seconds=0.0, state=None):
     while True:
         await asyncio.sleep(1)
         if raw_file and not raw_file.closed:
@@ -175,15 +216,18 @@ async def features_loop(q):
         cutoff = time.monotonic() - 60
         while rr and rr[0][0] < cutoff:
             rr.popleft()
-        if (h := hrv([v for _, v in rr])) or h303_bpm:
-            if h303_bpm:
-                collected["h303_bpm"].append(h303_bpm)
+        fresh_h303 = h303_bpm if (h303_bpm and (time.monotonic() - h303_last_seen) <= 5.0) else None
+        if (h := hrv([v for _, v in rr])) or fresh_h303:
+            if fresh_h303:
+                collected["h303_bpm"].append(fresh_h303)
             if h:
                 collected["rmssd_ms"].append(h["rmssd_ms"])
-            q.put("hr", ts, {"source": "magene_h303", "pulse_bpm": h303_bpm, **(h or {})}, "h303")
+            q.put("hr", ts, {"source": "magene_h303", "pulse_bpm": fresh_h303, **(h or {})}, "h303")
         if bpm := ppg_bpm(ppg):
             collected["ppg_bpm"].append(bpm)
             q.put("hr", ts, {"source": "muse2_ppg", "hr_bpm": bpm}, "muse2")
+        if roll_seconds > 0 and state is not None and (time.monotonic() - state["mono"]) >= roll_seconds:
+            flush_session(q, session_type, state, reopen=True)
 
 
 def save_summary(q, sessions_dir, summary):
@@ -199,24 +243,34 @@ def save_summary(q, sessions_dir, summary):
     return True
 
 
-async def main(minutes, session_type, enabled_devices=None, control=False):
-    global raw_file
+async def main(minutes, session_type, enabled_devices=None, control=False, roll_minutes=0.0):
+    global raw_file, h303_bpm, h303_last_seen
+    for v in collected.values():
+        v.clear()
+    devices.clear()
+    active_devices.clear()
+    h303_bpm = None
+    h303_last_seen = 0.0
+
     db_path = Path(os.environ.get("QUEUE_DB_PATH") or (Path(__file__).parent / "queue.db"))
     q = Queue(db_path)
     start = datetime.now(timezone.utc)
     session_id = f"{start.astimezone():%Y%m%d_%H%M%S}"
+    state = {"start": start, "mono": time.monotonic(), "session_id": session_id}
     SESSIONS_DIR.mkdir(exist_ok=True)
     raw_file = open(SESSIONS_DIR / f"{session_id}.jsonl", "w")
+    roll_seconds = max(0.0, float(roll_minutes) * 60.0)
     try:
-        await run_all(q, minutes, enabled_devices=enabled_devices, control=control)
+        await run_all(
+            q, minutes, enabled_devices=enabled_devices, control=control,
+            session_type=session_type, roll_seconds=roll_seconds, state=state,
+        )
     finally:
-        raw_file.close()
-        summary = summarize(session_id, session_type, start, datetime.now(timezone.utc), devices,
-                            collected["h303_bpm"], collected["ppg_bpm"], collected["rmssd_ms"], collected["eeg"])
-        save_summary(q, SESSIONS_DIR, summary)
+        flush_session(q, session_type, state, reopen=False)
 
 
-async def run_all(q, minutes, enabled_devices=None, control=False):
+async def run_all(q, minutes, enabled_devices=None, control=False,
+                  session_type="meditation", roll_seconds=0.0, state=None):
     muse_notify = {u: on_muse for u in SENSORS} | {CONTROL_UUID: lambda *_: None}
     specs = {
         "muse2": (
@@ -269,7 +323,7 @@ async def run_all(q, minutes, enabled_devices=None, control=False):
             elif cmd == "disconnect" and len(parts) >= 2:
                 stop_dev(parts[1].lower())
 
-    feat_task = asyncio.create_task(features_loop(q))
+    feat_task = asyncio.create_task(features_loop(q, session_type=session_type, roll_seconds=roll_seconds, state=state))
     initial = enabled_devices if enabled_devices is not None else list(ALL_DEVICES)
     for k in initial:
         start_dev(k)
@@ -304,12 +358,14 @@ if __name__ == "__main__":
                         help="Comma-separated devices to connect: muse2,h303,yx110")
     parser.add_argument("--control", action="store_true",
                         help="Accept connect/disconnect/stop commands on stdin")
+    parser.add_argument("--roll-minutes", type=float, default=0.0,
+                        help="Auto-save session summary and roll over every N minutes (0 = disabled)")
     args = parser.parse_args()
 
     def stop(*_):  # pkill sends SIGTERM; turn it into Ctrl+C so the summary still gets written
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, stop)
     try:
-        asyncio.run(main(args.minutes, args.type, parse_devices_arg(args.devices), args.control))
+        asyncio.run(main(args.minutes, args.type, parse_devices_arg(args.devices), args.control, args.roll_minutes))
     except (KeyboardInterrupt, TimeoutError):
         pass

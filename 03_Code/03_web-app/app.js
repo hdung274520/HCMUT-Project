@@ -25,9 +25,11 @@ const I18N = {
     'sensor.scanning': 'Đang tìm...',
     'sensor.live': 'Đang đo',
     'sensor.error': 'Lỗi',
-    'sensor.connectAll': 'Kết nối tất cả',
+    'sensor.connectAll': 'Đo liên tục (5p)',
     'sensor.stopSave': 'Dừng & Lưu',
-    'sensor.recording': 'Đang ghi · {t}',
+    'sensor.recording': '{t} / {m}p',
+    'sensor.recordingSaved': '{t} / {m}p · +{n}',
+    'sensor.autoRollHint': 'Tự lưu mỗi 5 phút khi đang đo.',
     'sensor.awsHint': 'Bật chế độ Pi 4 để kết nối cảm biến BLE.',
     'sensor.switchPi': 'Chuyển Pi 4',
     'sensor.savedHint': 'Đã lưu phiên mới từ Pi 4.',
@@ -244,9 +246,11 @@ const I18N = {
     'sensor.scanning': 'Scanning...',
     'sensor.live': 'Live',
     'sensor.error': 'Error',
-    'sensor.connectAll': 'Connect all',
+    'sensor.connectAll': 'Auto 5m (All)',
     'sensor.stopSave': 'Stop & Save',
-    'sensor.recording': 'Recording · {t}',
+    'sensor.recording': '{t} / {m}m',
+    'sensor.recordingSaved': '{t} / {m}m · +{n}',
+    'sensor.autoRollHint': 'Auto-saves a session every 5 min.',
     'sensor.awsHint': 'Switch to Pi 4 mode to connect BLE sensors.',
     'sensor.switchPi': 'Switch to Pi 4',
     'sensor.savedHint': 'New session saved on Pi 4.',
@@ -869,17 +873,17 @@ async function fetchDeviceStatus() {
     return;
   }
   const wasRunning = Boolean(deviceStatus?.running);
+  const prevSaved = deviceStatus?.saved_sessions_count || 0;
   try {
     const next = await api('/api/devices', 4000);
     deviceStatus = next;
     updateConnectedSensors();
     if (wasRunning && !next.running) {
       stopDevicePolling();
-      await loadAllData();
-      renderProfile();
-      updateConnectedSensors();
-      rerenderCurrentView();
-      updateAlertBadge();
+      await refreshAfterSessionStop();
+    } else if ((next.saved_sessions_count || 0) > prevSaved) {
+      lastLiveRefreshAt = Date.now();
+      await refreshAfterSessionStop();
     } else if (next.running && Date.now() - lastLiveRefreshAt >= 8000) {
       lastLiveRefreshAt = Date.now();
       await loadAllData();
@@ -911,7 +915,7 @@ async function toggleDevice(devKey) {
   try {
     const next = wasEnabled
       ? await postApi('/api/devices/disconnect', { device: devKey })
-      : await postApi('/api/devices/connect', { device: devKey, session_type: 'meditation' });
+      : await postApi('/api/devices/connect', { device: devKey, session_type: 'meditation', roll_minutes: 5 });
     deviceStatus = next;
     lastLiveRefreshAt = Date.now();
     if (next.running) startDevicePolling();
@@ -938,7 +942,7 @@ async function toggleAllDevices() {
   try {
     const next = running
       ? await postApi('/api/devices/disconnect', { device: 'all' })
-      : await postApi('/api/devices/connect', { devices: ['muse2', 'h303', 'yx110'], session_type: 'meditation' });
+      : await postApi('/api/devices/connect', { devices: ['muse2', 'h303', 'yx110'], session_type: 'meditation', roll_minutes: 5 });
     deviceStatus = next;
     lastLiveRefreshAt = Date.now();
     if (next.running) startDevicePolling();
@@ -1226,7 +1230,18 @@ function updateConnectedSensors() {
   if (ctrlWrap) ctrlWrap.hidden = !showPiControls;
   if (showPiControls) {
     const running = Boolean(deviceStatus.running);
-    if (timerEl) timerEl.textContent = running ? t('sensor.recording', { t: formatElapsed(deviceStatus.elapsed_seconds) }) : '';
+    if (timerEl) {
+      if (running) {
+        const chunkSec = deviceStatus.chunk_elapsed_seconds ?? deviceStatus.elapsed_seconds ?? 0;
+        const rollMin = deviceStatus.roll_minutes || 5;
+        const savedN = deviceStatus.saved_sessions_count || 0;
+        timerEl.textContent = savedN > 0
+          ? t('sensor.recordingSaved', { t: formatElapsed(chunkSec), m: rollMin, n: savedN })
+          : t('sensor.recording', { t: formatElapsed(chunkSec), m: rollMin });
+      } else {
+        timerEl.textContent = '';
+      }
+    }
     if (toggleAllBtn) {
       toggleAllBtn.disabled = deviceBusy.has('all') || !deviceStatus.gateway_available;
       toggleAllBtn.classList.toggle('running', running);
@@ -1235,9 +1250,9 @@ function updateConnectedSensors() {
         : t(running ? 'sensor.stopSave' : 'sensor.connectAll');
     }
     if (hintEl) {
-      if (!running && deviceStatus.last_session_msg) {
+      if (!running) {
         hintEl.hidden = false;
-        hintEl.textContent = deviceStatus.last_session_msg;
+        hintEl.textContent = deviceStatus.last_session_msg || t('sensor.autoRollHint');
       } else {
         hintEl.hidden = true;
         hintEl.textContent = '';
