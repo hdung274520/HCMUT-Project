@@ -12,7 +12,8 @@ File luu goi BLE tho giong dinh dang cua gateway.py, them cac dong danh dau pha.
 import asyncio
 import json
 import statistics
-import sys
+import threading
+import tkinter as tk
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,14 +22,16 @@ from bleak import BleakClient, BleakScanner
 UUID = "273e{:04x}-4c4d-454d-96be-f03bac821358"
 CONTROL = UUID.format(0x0001)
 EEG = {UUID.format(n): name for n, name in zip((3, 4, 5, 6), ("TP9", "AF7", "AF8", "TP10"))}
-MATH_STARTS = (1000, 900, 800)
-PHASES = [("settle", 60, "Ngoi yen, tha long, mo mat.")]
-for start in MATH_STARTS:
-    PHASES += [("rest", 120, "NGHI: mo mat nhin mot diem, khong nghi gi nhieu."),
-               ("math", 120, f"TINH NHAM: {start} tru 7 lien tiep, tinh trong dau, KHONG noi, mo mat.")]
+PHASES = [("settle", 60, "CHUẨN BỊ", "Ngồi yên, thả lỏng, mở mắt.")]
+for start in (1000, 900, 800):
+    PHASES += [("rest", 120, "NGHỈ", "Mở mắt nhìn một điểm, không suy nghĩ gì nhiều."),
+               ("math", 120, "TÍNH NHẨM", f"Lấy {start} trừ 7 liên tiếp. Tính trong đầu, KHÔNG nói, mở mắt.")]
 
-recent = {name: [] for name in EEG.values()}  # last samples per channel, for the signal check
-packets = {name: 0 for name in EEG.values()}
+# Written by the BLE thread, read by the window.
+state = {"title": "ĐANG TÌM MUSE...", "text": "Bật Muse và tắt app Muse trên điện thoại.",
+         "left": None, "phase": None, "ready": False}
+recent = {name: [] for name in EEG.values()}  # last 2 s per channel, for the signal check
+start_pressed = threading.Event()
 out = None
 
 
@@ -40,10 +43,14 @@ def write(row):
 def on_data(characteristic, data):
     write({"device": "muse2", "uuid": characteristic.uuid, "raw_hex": bytes(data).hex()})
     if name := EEG.get(characteristic.uuid):
-        packets[name] += 1
         bits = int.from_bytes(data[2:20], "big")
         samples = [(((bits >> (132 - 12 * i)) & 0xFFF) - 2048) * 0.48828125 for i in range(12)]
-        recent[name] = (recent[name] + samples)[-512:]  # 2 s
+        recent[name] = (recent[name] + samples)[-512:]
+
+
+def contact_ok(samples):
+    # shortcut: a fixed 100 uV spread marks a bad contact, tune if good signals get flagged
+    return len(samples) > 100 and 0 < statistics.pstdev(samples) < 100
 
 
 async def command(client, cmd):
@@ -51,53 +58,94 @@ async def command(client, cmd):
     await asyncio.sleep(0.2)
 
 
-async def check_signal(client):
-    """Repeat until the user accepts the electrode contact."""
-    while True:
-        await asyncio.sleep(3)
-        if not client.is_connected:
-            sys.exit("Mat ket noi Muse. Chay lai script.")
-        # shortcut: a fixed 100 uV spread marks a bad contact, tune if good signals get flagged
-        report = [f"{name} {'OK' if len(x) > 100 and 0 < statistics.pstdev(x) < 100 else 'CHUA TOT'}"
-                  for name, x in recent.items()]
-        print("Tin hieu:", " | ".join(report))
-        answer = await asyncio.to_thread(input, "Enter = bat dau do, k + Enter = kiem tra lai: ")
-        if answer.strip().lower() != "k":
-            return
-
-
-async def main():
+async def record():
     global out
-    print("Dang tim Muse (bat Muse, tat app Muse tren dien thoai)...")
     device = await BleakScanner.find_device_by_filter(
         lambda d, _: bool(d.name and d.name.startswith("Muse")), timeout=30)
     if not device:
-        sys.exit("Khong tim thay Muse. Kiem tra Bluetooth va pin roi chay lai.")
+        raise RuntimeError("Không tìm thấy Muse. Kiểm tra Bluetooth và pin, rồi mở lại.")
     async with BleakClient(device) as client:
         for uuid in [CONTROL, *EEG]:
             await client.start_notify(uuid, on_data if uuid in EEG else lambda *_: None)
         for cmd in ("h", "p50", "s", "d"):
             await command(client, cmd)
-        print("Da ket noi. Deo sat tran va sau tai, vuot toc ra khoi dien cuc.")
-        await check_signal(client)
+        state.update(title="ĐÃ KẾT NỐI", ready=True,
+                     text="Đeo sát trán và sau tai, vuốt tóc khỏi điện cực.\n"
+                          "Đợi 4 ô tín hiệu chuyển xanh rồi bấm Bắt đầu.")
+        while not start_pressed.is_set():
+            if not client.is_connected:
+                raise RuntimeError("Mất kết nối Muse. Mở lại chương trình.")
+            await asyncio.sleep(0.2)
 
         path = Path(__file__).parent / f"muse_{datetime.now():%Y%m%d_%H%M%S}.jsonl"
-        out = open(path, "w")
+        out = open(path, "w", buffering=1)
         try:
-            for phase, seconds, text in PHASES:
+            for phase, seconds, title, text in PHASES:
                 write({"phase": phase})
-                print(f"\a\n>>> {text}  ({seconds} giay)", flush=True)
+                state.update(title=title, text=text, phase=phase)
                 for left in range(seconds, 0, -1):
                     if not client.is_connected:
-                        sys.exit(f"\nMat ket noi giua chung. Chay lai tu dau (file do dang: {path.name}).")
-                    print(f"\r    con {left:3d} s ", end="", flush=True)
+                        raise RuntimeError(f"Mất kết nối giữa chừng. Đo lại từ đầu (bỏ file {path.name}).")
+                    state["left"] = left
                     await asyncio.sleep(1)
             write({"phase": "done"})
         finally:
             out.close()
         await command(client, "h")
-    print(f"\a\n\nXONG. So goi EEG moi kenh: {packets}\nGui lai file: {path}")
+    state.update(title="XONG", text=f"Gửi lại file này:\n{path}", left=None, phase="done")
+
+
+def ble_thread():  # a separate thread also keeps bleak working next to a GUI on Windows
+    try:
+        asyncio.run(record())
+    except Exception as exc:
+        state.update(title="LỖI", text=str(exc) or repr(exc), left=None, ready=False, phase="error")
+
+
+def main():
+    root = tk.Tk()
+    root.title("Đo EEG - Muse 2")
+    root.geometry("760x480")
+    title = tk.Label(root, font=("Arial", 40, "bold"))
+    title.pack(pady=(30, 10))
+    text = tk.Label(root, font=("Arial", 17), wraplength=700, justify="center")
+    text.pack(padx=20)
+    clock = tk.Label(root, font=("Arial", 64))
+    clock.pack(expand=True)
+
+    def start():
+        start_pressed.set()
+        button.config(state="disabled")
+
+    button = tk.Button(root, text="Bắt đầu đo (13 phút)", font=("Arial", 16), command=start, state="disabled")
+    button.pack(pady=10)
+    row = tk.Frame(root)
+    row.pack(pady=(0, 20))
+    lights = {name: tk.Label(row, width=12, font=("Arial", 12), fg="white") for name in EEG.values()}
+    for light in lights.values():
+        light.pack(side="left", padx=4)
+
+    shown = [None]  # phase already announced with a beep
+
+    def refresh():
+        title.config(text=state["title"])
+        text.config(text=state["text"])
+        left = state["left"]
+        clock.config(text=f"{left // 60}:{left % 60:02d}" if left else "")
+        for name, light in lights.items():
+            ok = contact_ok(recent[name])
+            light.config(text=f"{name}: {'tốt' if ok else 'chưa tốt'}", bg="#15803d" if ok else "#b91c1c")
+        if state["ready"] and not start_pressed.is_set():
+            button.config(state="normal")
+        if state["phase"] != shown[0]:
+            shown[0] = state["phase"]
+            root.bell()
+        root.after(200, refresh)
+
+    threading.Thread(target=ble_thread, daemon=True).start()
+    refresh()
+    root.mainloop()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
