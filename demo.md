@@ -30,9 +30,9 @@
 | Bước | Thao tác | Nói gì |
 |---|---|---|
 | 1 | Thẻ **Tổng quan** | Ba thiết bị đeo, Pi 4 thu và xử lý tại chỗ, AWS là phần mở rộng |
-| 2 | Bấm **Kết nối tất cả**, chờ cả ba báo đã kết nối | Kết nối BLE điều khiển thẳng từ web |
+| 2 | Bấm **Đo liên tục (5p)**, chờ cả ba báo đã kết nối | Kết nối BLE điều khiển thẳng từ web |
 | 3 | Ngồi yên 2-3 phút, ít chớp mắt, không nói | Mỗi giây tính 72 đặc trưng EEG; kênh nhiễu bị loại khỏi trung bình phiên |
-| 4 | Ngắt tất cả cảm biến để lưu phiên | Phiên được ghi vào SQLite trên Pi |
+| 4 | Bấm **Dừng & Lưu** | Phiên được ghi vào SQLite trên Pi |
 | 5 | Thẻ **ECG**, **EEG**, **Sinh hiệu**: chọn phiên vừa đo | So với mức thường của chính người dùng, không tự kết luận trạng thái |
 | 6 | Thẻ **Cảnh báo** | Ngưỡng cố định và kiểm tra bước nhảy (Bảng 2.4 trong báo cáo) |
 | 7 | Mở trợ lý, chọn **VI**, hỏi 2-3 câu | STT, LLM, TTS đều chạy trên Pi |
