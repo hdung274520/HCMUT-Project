@@ -192,6 +192,13 @@ class PiEdgeTests(unittest.TestCase):
         self.assertTrue(
             ps.origin_allowed("https://hdung274520.github.io", "dras.taila9efcf.ts.net", ps.DEFAULT_ALLOWED_ORIGINS)
         )
+        self.assertTrue(
+            ps.origin_allowed("https://dras.taila9efcf.ts.net", "127.0.0.1:8000", ps.DEFAULT_ALLOWED_ORIGINS)
+        )
+        self.assertTrue(ps.origin_allowed("https://dras.taila9efcf.ts.net", "localhost:8000"))
+        self.assertFalse(ps.origin_allowed("http://evil.com", "127.0.0.1:8000", ps.DEFAULT_ALLOWED_ORIGINS))
+        self.assertIn("Request", ps.__dict__)
+        self.assertIn("WebSocket", ps.__dict__)
         cfg_js = ps.build_dynamic_config_js()
         self.assertIn("const API_URL =", cfg_js)
         self.assertIn("const AGENT_URL =", cfg_js)

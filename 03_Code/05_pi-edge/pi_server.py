@@ -29,6 +29,17 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+try:
+    from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+    from fastapi.middleware.cors import CORSMiddleware
+    from fastapi.responses import FileResponse, JSONResponse, Response
+    from fastapi.staticfiles import StaticFiles
+    _HAS_FASTAPI = True
+except ImportError:
+    FastAPI = HTTPException = Request = WebSocket = WebSocketDisconnect = Any  # type: ignore[misc,assignment]
+    CORSMiddleware = FileResponse = JSONResponse = Response = StaticFiles = Any  # type: ignore[misc,assignment]
+    _HAS_FASTAPI = False
+
 from health_analyzer import chronos_available, compute_overall_score, generate_report
 
 HERE = Path(__file__).resolve().parent
@@ -41,6 +52,7 @@ DEFAULT_AWS_API_URL = "https://odkhz8enzb.execute-api.ap-southeast-1.amazonaws.c
 DEFAULT_AWS_AGENT_URL = "https://voice-agent.taila9efcf.ts.net"
 DEFAULT_ALLOWED_ORIGINS = [
     "https://hdung274520.github.io",
+    "https://dras.taila9efcf.ts.net",
     "http://localhost:5500",
     "http://127.0.0.1:5500",
     "http://localhost:8000",
@@ -50,6 +62,7 @@ CORS_ORIGIN_REGEX = (
     r"^https?://(localhost|127\.0\.0\.1|100\.\d+\.\d+\.\d+|"
     r"192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|[a-z0-9-]+\.tail[a-z0-9]+\.ts\.net)(:\d+)?$"
 )
+_CORS_ORIGIN_RE = re.compile(CORS_ORIGIN_REGEX)
 VALID_DEVICES = ("muse2", "h303", "yx110")
 VALID_SESSION_TYPES = ("sleep", "meditation", "focus", "stress", "workout")
 _DEV_LOG_RE = re.compile(r"\[(muse2|h303|yx110)\]\s+(.*)$", re.IGNORECASE)
@@ -322,10 +335,12 @@ def validate_limit(raw: str | None, default: int = 20, maximum: int = 500) -> in
 
 
 def origin_allowed(origin: str | None, host: str | None, extra_origins: list[str] | None = None) -> bool:
-    """Allow same-origin requests (LAN / Tailscale Serve) and explicitly listed origins."""
+    """Allow same-origin requests, Tailscale Serve / LAN origins, and explicitly listed origins."""
     if not origin:
         return False
     if extra_origins and origin in extra_origins:
+        return True
+    if _CORS_ORIGIN_RE.match(origin):
         return True
     if not host:
         return False
@@ -549,10 +564,8 @@ def _configure_pi_env() -> None:
 
 def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
     """Build the FastAPI app serving local SQLite API, analytics, dashboard, and optional Voice Agent."""
-    from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-    from fastapi.middleware.cors import CORSMiddleware
-    from fastapi.responses import FileResponse, JSONResponse, Response
-    from fastapi.staticfiles import StaticFiles
+    if not _HAS_FASTAPI:
+        raise RuntimeError("fastapi is not installed")
 
     resolved_db = Path(db_path or os.environ.get("QUEUE_DB_PATH") or DEFAULT_QUEUE_DB)
     gateway_mgr = GatewayManager(resolved_db)
@@ -628,8 +641,8 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
         return read_measurements(resolved_db, limit=lim)
 
     @app.get("/vitals/daily")
-    def get_daily(date_param: str | None = None, request: Request = None) -> dict[str, Any]:
-        day_str = date_param or (request.query_params.get("date") if request else None)
+    def get_daily(request: Request) -> dict[str, Any]:
+        day_str = request.query_params.get("date")
         if day_str:
             try:
                 date.fromisoformat(day_str)
@@ -662,7 +675,8 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
 
     def _check_origin_if_present(request: Request) -> None:
         origin = request.headers.get("origin")
-        if origin and not origin_allowed(origin, request.headers.get("host"), allowed_origins):
+        host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+        if origin and not origin_allowed(origin, host, allowed_origins):
             raise HTTPException(status_code=403, detail="origin not allowed")
 
     @app.get("/api/devices")
@@ -777,7 +791,8 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
         if not voice_mods:
             await ws.close(code=1013)
             return
-        if not origin_allowed(ws.headers.get("origin"), ws.headers.get("host"), allowed_origins):
+        ws_host = ws.headers.get("x-forwarded-host") or ws.headers.get("host")
+        if not origin_allowed(ws.headers.get("origin"), ws_host, allowed_origins):
             await ws.close(code=1008)
             return
         await ws.accept()
