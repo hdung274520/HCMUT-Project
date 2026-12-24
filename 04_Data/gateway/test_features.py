@@ -33,3 +33,11 @@ def test_short_window_rejected():
     except ValueError:
         return
     raise AssertionError
+
+
+def test_blink_and_flat_channels_are_rejected():
+    from features import clean_channels
+    x = np.tile(20 * np.sin(np.arange(1024) / 4), (4, 1))
+    x[1, 100] = 800
+    x[2] = 5
+    assert clean_channels(x).tolist() == [True, False, False, True]

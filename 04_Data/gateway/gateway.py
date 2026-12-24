@@ -31,7 +31,7 @@ from pathlib import Path
 
 from bleak import BleakClient, BleakScanner
 
-from features import EEG_HZ, PPG_HZ, eeg_features, hrv, ppg_bpm
+from features import EEG_HZ, PPG_HZ, clean_channels, eeg_features, hrv, ppg_bpm
 from session import summarize
 
 ROOT = Path(__file__).parent.parent
@@ -213,8 +213,10 @@ async def features_loop(q, session_type="meditation", roll_seconds=0.0, state=No
         ts = now()
         n = min(len(b) for b in eeg.values())
         if n >= EEG_HZ * 2:
-            f = eeg_features([list(b)[-n:] for b in eeg.values()])
-            collected["eeg"].append(f)
+            window = [list(b)[-n:] for b in eeg.values()]
+            f = eeg_features(window)
+            ok = clean_channels(window)  # noisy channels stay out of the session average, not out of the queue
+            collected["eeg"].append([v if ok[i // 18] else None for i, v in enumerate(f)])
             q.put("eeg", ts, {"features": f}, "muse2")
         cutoff = time.monotonic() - 60
         while rr and rr[0][0] < cutoff:

@@ -35,3 +35,12 @@ def test_yx110_only_session_valid():
     assert v["heart_rate_bpm"] == 73 and v["heart_rate_source"] == "yuwell_yx110"
     assert v["spo2_pct"] == 98.5
     assert s["metadata"]["devices"] == ["yuwell_yx110"]
+
+
+def test_rejected_eeg_channels_stay_out_of_the_average():
+    good, bad = [0.25] * 72, [None] * 18 + [0.25] * 54
+    s = summarize("z", "focus", START, START, {"muse2"}, [70], [], [], [good, bad])
+    assert s["summary_insights"]["average_eeg"]["alpha"] == 0.25
+    s = summarize("z", "focus", START, START, {"muse2"}, [70], [], [], [[None] * 72])
+    jsonschema.validate(s, SCHEMA)
+    assert s["summary_insights"]["average_eeg"]["alpha"] == 0

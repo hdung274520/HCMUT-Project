@@ -9,6 +9,8 @@ BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 12), "beta": (12, 30), "
 #   5 log10 band powers, 5 relative powers, 3 ratios (theta/alpha, alpha/beta, theta/beta),
 #   3 Hjorth (activity, mobility, complexity), spectral edge 95%, spectral entropy.
 N_EEG_FEATURES = 72
+# shortcut: fixed amplitude limit for blinks and movement, tune it if a clean recording loses many windows
+MAX_UV = 150
 _notch = iirnotch(50, 30, EEG_HZ)
 _hp = butter(2, 1.0, "high", fs=EEG_HZ, output="sos")
 
@@ -29,6 +31,13 @@ def _channel_features(x):
             band["theta"] / band["alpha"], band["alpha"] / band["beta"], band["theta"] / band["beta"],
             activity, mobility, complexity, f[m][np.searchsorted(cum, 0.95)],
             -(pn * np.log2(pn + 1e-12)).sum() / np.log2(len(pn))]
+
+
+def clean_channels(window):
+    """window: array (4, n) in uV. False for a flat channel or one swinging more than MAX_UV."""
+    window = np.asarray(window, dtype=float)
+    spread = np.abs(window - np.median(window, axis=1, keepdims=True)).max(axis=1)
+    return (spread > 0) & (spread <= MAX_UV)
 
 
 def eeg_features(window):

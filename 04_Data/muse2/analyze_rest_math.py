@@ -17,14 +17,12 @@ import numpy as np
 from decode import SENSORS, decode_eeg
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "gateway"))
-from features import EEG_HZ, eeg_features  # noqa: E402
+from features import EEG_HZ, MAX_UV, clean_channels, eeg_features  # noqa: E402
 
 CHANNELS = ("eeg_tp9", "eeg_af7", "eeg_af8", "eeg_tp10")
 GROUPS = {"sau tai (TP9, TP10)": (0, 3), "trán (AF7, AF8)": (1, 2)}
 METRICS = {"engagement": "Beta / (Alpha + Theta)", "theta_alpha": "Theta / Alpha"}
 TRIM_S, WINDOW_S = 10, 4
-# shortcut: fixed amplitude limit for blinks and movement, tune it if a clean recording loses many windows
-MAX_UV = 150
 
 
 def load_blocks(path):
@@ -53,12 +51,11 @@ def windows(blocks):
         n = min(len(c) for c in data)
         for start in range(TRIM_S * EEG_HZ, n - size + 1, size):
             w = np.array([c[start:start + size] for c in data])
-            feats = np.reshape(eeg_features(w), (4, 18))
+            feats, ok = np.reshape(eeg_features(w), (4, 18)), clean_channels(w)
             for ch, name in enumerate(CHANNELS):
                 delta, theta, alpha, beta = feats[ch, 5:9]
-                spread = np.abs(w[ch] - np.median(w[ch])).max()
                 yield {"pair": count[phase], "phase": phase, "channel": name[4:].upper(),
-                       "start_s": start / EEG_HZ, "kept": int(0 < spread <= MAX_UV),
+                       "start_s": start / EEG_HZ, "kept": int(ok[ch]),
                        "delta": delta, "theta": theta, "alpha": alpha, "beta": beta,
                        "engagement": beta / (alpha + theta), "theta_alpha": theta / alpha}
 

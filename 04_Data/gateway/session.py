@@ -13,7 +13,7 @@ def _mean(values):
 
 def summarize(session_id, session_type, start, end, devices, h303_bpm, ppg_bpm, rmssd_ms, eeg_rows,
               yx110_pulse=None, yx110_spo2=None):
-    """start/end: aware datetimes. eeg_rows: lists of 72 features. Returns a dict for POST /sessions."""
+    """start/end: aware datetimes. eeg_rows: lists of 72 features, None for a rejected channel. Returns a dict for POST /sessions."""
     if h303_bpm:
         hr_vals, hr_source = h303_bpm, "magene_h303"
     elif ppg_bpm:
@@ -31,8 +31,10 @@ def summarize(session_id, session_type, start, end, devices, h303_bpm, ppg_bpm, 
     }
     if yx110_spo2:
         vitals["spo2_pct"] = _mean(yx110_spo2)
-    eeg = {band: round(statistics.fmean(row[ch * PER_CHANNEL + i] for row in eeg_rows for ch in range(4)), 4)
-           if eeg_rows else 0 for band, i in REL.items()}
+    eeg = {}
+    for band, i in REL.items():
+        values = [v for row in eeg_rows for ch in range(4) if (v := row[ch * PER_CHANNEL + i]) is not None]
+        eeg[band] = round(statistics.fmean(values), 4) if values else 0
     return {
         "metadata": {
             "session_id": session_id,
