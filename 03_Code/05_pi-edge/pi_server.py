@@ -12,12 +12,18 @@ Usage:
 from __future__ import annotations
 
 import asyncio
+import atexit
 import base64
 import json
 import os
+import re
 import sqlite3
+import subprocess
 import sys
 import tempfile
+import threading
+import time
+from collections import deque
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -44,6 +50,242 @@ CORS_ORIGIN_REGEX = (
     r"^https?://(localhost|127\.0\.0\.1|100\.\d+\.\d+\.\d+|"
     r"192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|[a-z0-9-]+\.tail[a-z0-9]+\.ts\.net)(:\d+)?$"
 )
+VALID_DEVICES = ("muse2", "h303", "yx110")
+VALID_SESSION_TYPES = ("sleep", "meditation", "focus", "stress", "workout")
+_DEV_LOG_RE = re.compile(r"\[(muse2|h303|yx110)\]\s+(.*)$", re.IGNORECASE)
+
+
+class GatewayManager:
+    """Manage a single gateway.py --control subprocess for live BLE device control."""
+
+    def __init__(
+        self,
+        db_path: Path,
+        gateway_dir: Path | None = None,
+        gateway_python: str | None = None,
+    ) -> None:
+        self.db_path = Path(db_path)
+        env_dir = os.environ.get("GATEWAY_DIR", "").strip()
+        if gateway_dir is not None:
+            self.gateway_dir = Path(gateway_dir)
+        elif env_dir:
+            self.gateway_dir = Path(env_dir)
+        elif (self.db_path.parent / "gateway.py").exists():
+            self.gateway_dir = self.db_path.parent
+        else:
+            self.gateway_dir = REPO_ROOT / "04_Data" / "gateway"
+
+        env_py = os.environ.get("GATEWAY_PYTHON", "").strip()
+        venv_py = self.gateway_dir / "venv" / "bin" / "python"
+        if gateway_python is not None:
+            self.gateway_python = str(gateway_python)
+        elif env_py:
+            self.gateway_python = env_py
+        elif venv_py.exists():
+            self.gateway_python = str(venv_py)
+        else:
+            self.gateway_python = sys.executable
+
+        self._lock = threading.Lock()
+        self._proc: subprocess.Popen[str] | None = None
+        self._enabled: set[str] = set()
+        self._states: dict[str, str] = {d: "idle" for d in VALID_DEVICES}
+        self._last_event: dict[str, str] = {d: "" for d in VALID_DEVICES}
+        self._logs: deque[str] = deque(maxlen=25)
+        self._session_type = "meditation"
+        self._started_at: float | None = None
+        self._last_session_msg = ""
+
+    def _is_running_unlocked(self) -> bool:
+        return self._proc is not None and self._proc.poll() is None
+
+    def _parse_line_unlocked(self, line: str) -> None:
+        text = line.strip()
+        if not text:
+            return
+        self._logs.append(text)
+        if text.startswith("Session "):
+            self._last_session_msg = text
+            return
+        m = _DEV_LOG_RE.search(text)
+        if not m:
+            return
+        dev = m.group(1).lower()
+        msg = m.group(2).strip()
+        low = msg.lower()
+        self._last_event[dev] = msg
+        if "connected" in low and "disconnected" not in low:
+            self._states[dev] = "connected"
+        elif "error" in low:
+            self._states[dev] = "error"
+        elif "scanning" in low or "not found" in low:
+            self._states[dev] = "scanning"
+        elif "disconnected" in low:
+            self._states[dev] = "scanning" if dev in self._enabled else "idle"
+
+    def _reader_loop(self, proc: subprocess.Popen[str]) -> None:
+        assert proc.stdout is not None
+        try:
+            for line in proc.stdout:
+                with self._lock:
+                    self._parse_line_unlocked(line)
+        finally:
+            with self._lock:
+                if self._proc is proc:
+                    self._proc = None
+                    self._started_at = None
+                    self._enabled.clear()
+                    for dev in VALID_DEVICES:
+                        if self._states[dev] != "error":
+                            self._states[dev] = "idle"
+
+    def _status_unlocked(self) -> dict[str, Any]:
+        running = self._is_running_unlocked()
+        elapsed = int(time.time() - self._started_at) if (running and self._started_at) else 0
+        return {
+            "running": running,
+            "gateway_available": (self.gateway_dir / "gateway.py").exists(),
+            "session_type": self._session_type,
+            "elapsed_seconds": elapsed,
+            "last_session_msg": self._last_session_msg,
+            "devices": {
+                d: {
+                    "enabled": d in self._enabled if running else False,
+                    "state": self._states[d] if running else "idle",
+                    "last_event": self._last_event[d],
+                }
+                for d in VALID_DEVICES
+            },
+            "logs": list(self._logs),
+        }
+
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            return self._status_unlocked()
+
+    def connect(self, devices: list[str], session_type: str = "meditation") -> dict[str, Any]:
+        ordered = list(dict.fromkeys(d.strip().lower() for d in devices if d and d.strip()))
+        if not ordered or any(d not in VALID_DEVICES for d in ordered):
+            raise ValueError(f"invalid devices (expected subset of {VALID_DEVICES})")
+        if session_type not in VALID_SESSION_TYPES:
+            raise ValueError(f"invalid session_type (expected one of {VALID_SESSION_TYPES})")
+        script = self.gateway_dir / "gateway.py"
+        if not script.exists():
+            raise FileNotFoundError(f"gateway.py not found at {script}")
+
+        with self._lock:
+            if not self._is_running_unlocked():
+                self._session_type = session_type
+                self._enabled = set(ordered)
+                self._last_session_msg = ""
+                for d in VALID_DEVICES:
+                    self._states[d] = "scanning" if d in self._enabled else "idle"
+                    self._last_event[d] = ""
+                env = {**os.environ, "QUEUE_DB_PATH": str(self.db_path)}
+                proc = subprocess.Popen(
+                    [
+                        self.gateway_python,
+                        "-u",
+                        str(script),
+                        "--type",
+                        session_type,
+                        "--devices",
+                        ",".join(ordered),
+                        "--control",
+                    ],
+                    cwd=str(self.gateway_dir),
+                    env=env,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    bufsize=1,
+                )
+                self._proc = proc
+                self._started_at = time.time()
+                threading.Thread(target=self._reader_loop, args=(proc,), daemon=True).start()
+            else:
+                proc = self._proc
+                assert proc is not None and proc.stdin is not None
+                for d in ordered:
+                    if d not in self._enabled:
+                        self._enabled.add(d)
+                        self._states[d] = "scanning"
+                        try:
+                            proc.stdin.write(f"connect {d}\n")
+                            proc.stdin.flush()
+                        except OSError:
+                            pass
+            return self._status_unlocked()
+
+    def disconnect(self, devices: list[str] | None = None) -> dict[str, Any]:
+        proc_to_stop: subprocess.Popen[str] | None = None
+        with self._lock:
+            if not self._is_running_unlocked():
+                self._enabled.clear()
+                for d in VALID_DEVICES:
+                    self._states[d] = "idle"
+                return self._status_unlocked()
+
+            proc = self._proc
+            assert proc is not None
+            norm = [d.strip().lower() for d in (devices or []) if d and d.strip()]
+            stop_all = not norm or "all" in norm
+            if stop_all:
+                self._enabled.clear()
+                proc_to_stop = proc
+            else:
+                removed = [d for d in norm if d in VALID_DEVICES]
+                for d in removed:
+                    self._enabled.discard(d)
+                    self._states[d] = "idle"
+                if not self._enabled:
+                    proc_to_stop = proc
+                elif proc.stdin is not None:
+                    for d in removed:
+                        try:
+                            proc.stdin.write(f"disconnect {d}\n")
+                            proc.stdin.flush()
+                        except OSError:
+                            pass
+
+            if proc_to_stop is None:
+                return self._status_unlocked()
+
+        # Stop subprocess outside self._lock so _reader_loop can drain final session summary.
+        if proc_to_stop.stdin is not None:
+            try:
+                proc_to_stop.stdin.write("stop\n")
+                proc_to_stop.stdin.flush()
+            except OSError:
+                pass
+        try:
+            proc_to_stop.wait(timeout=2.5)
+        except subprocess.TimeoutExpired:
+            try:
+                proc_to_stop.terminate()
+                proc_to_stop.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                proc_to_stop.kill()
+                proc_to_stop.wait(timeout=1.0)
+        # Allow reader thread to consume final stdout lines before returning status.
+        deadline = time.time() + 0.5
+        while time.time() < deadline:
+            with self._lock:
+                if self._proc is not proc_to_stop:
+                    break
+            time.sleep(0.02)
+        with self._lock:
+            if self._proc is proc_to_stop:
+                self._proc = None
+                self._started_at = None
+                self._enabled.clear()
+            for d in VALID_DEVICES:
+                self._states[d] = "idle"
+            return self._status_unlocked()
+
+    def stop(self) -> None:
+        self.disconnect(None)
 
 
 def build_dynamic_config_js(
@@ -313,6 +555,8 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
     from fastapi.staticfiles import StaticFiles
 
     resolved_db = Path(db_path or os.environ.get("QUEUE_DB_PATH") or DEFAULT_QUEUE_DB)
+    gateway_mgr = GatewayManager(resolved_db)
+    atexit.register(gateway_mgr.stop)
     ollama_host = os.environ.get("OLLAMA_HOST", "http://localhost:11434").strip()
     ollama_model = os.environ.get("OLLAMA_MODEL", "qwen2.5:0.5b").strip()
     env_origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
@@ -413,7 +657,55 @@ def create_app(db_path: Path | None = None, enable_voice: bool | None = None):
             "ollama_host": ollama_host,
             "ollama_model": ollama_model,
             "chronos_available": chronos_available(),
+            "gateway_running": gateway_mgr.status()["running"],
         }
+
+    def _check_origin_if_present(request: Request) -> None:
+        origin = request.headers.get("origin")
+        if origin and not origin_allowed(origin, request.headers.get("host"), allowed_origins):
+            raise HTTPException(status_code=403, detail="origin not allowed")
+
+    @app.get("/api/devices")
+    def get_devices() -> dict[str, Any]:
+        return gateway_mgr.status()
+
+    @app.post("/api/devices/connect")
+    async def connect_devices(request: Request) -> dict[str, Any]:
+        _check_origin_if_present(request)
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="invalid JSON body")
+        raw_devs = body.get("devices")
+        if raw_devs is None and body.get("device"):
+            raw_devs = [body["device"]]
+        if not isinstance(raw_devs, list):
+            raise HTTPException(status_code=400, detail="expected device or devices list")
+        session_type = str(body.get("session_type") or "meditation")
+        try:
+            return await asyncio.to_thread(gateway_mgr.connect, raw_devs, session_type)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+
+    @app.post("/api/devices/disconnect")
+    async def disconnect_devices(request: Request) -> dict[str, Any]:
+        _check_origin_if_present(request)
+        raw_devs = None
+        raw_body = await request.body()
+        if raw_body:
+            try:
+                body = json.loads(raw_body)
+            except Exception:
+                raise HTTPException(status_code=400, detail="invalid JSON body")
+            if body.get("devices") is not None:
+                if not isinstance(body["devices"], list):
+                    raise HTTPException(status_code=400, detail="expected devices list")
+                raw_devs = body["devices"]
+            elif body.get("device"):
+                raw_devs = [body["device"]]
+        return await asyncio.to_thread(gateway_mgr.disconnect, raw_devs)
 
     @app.get("/api/analysis")
     async def get_analysis(lang: str = "vi", llm: int = 0, chronos: int = 0) -> dict[str, Any]:

@@ -7,6 +7,8 @@ import json
 import sqlite3
 import sys
 import tempfile
+import textwrap
+import time
 import unittest
 from pathlib import Path
 
@@ -195,6 +197,78 @@ class PiEdgeTests(unittest.TestCase):
         self.assertIn("const AGENT_URL =", cfg_js)
         self.assertIn("const PI_EDGE_URL = '';", cfg_js)
         self.assertIn("const EDGE_MODE = 'pi4';", cfg_js)
+
+    def test_gateway_manager_live_control(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            fake_gw = tmp_dir / "gateway.py"
+            fake_gw.write_text(
+                textwrap.dedent(
+                    """\
+                    import sys
+                    print("11:00:00 [h303] scanning", flush=True)
+                    print("11:00:00 [h303] connected", flush=True)
+                    for line in sys.stdin:
+                        parts = line.strip().split()
+                        if not parts:
+                            continue
+                        cmd = parts[0]
+                        if cmd == "connect" and len(parts) >= 2:
+                            print(f"11:00:01 [{parts[1]}] connected", flush=True)
+                        elif cmd == "disconnect" and len(parts) >= 2:
+                            print(f"11:00:02 [{parts[1]}] disconnected", flush=True)
+                        elif cmd == "stop":
+                            print("Session test_01 saved: 10 s, HR 72", flush=True)
+                            break
+                    """
+                ),
+                encoding="utf-8",
+            )
+            mgr = ps.GatewayManager(
+                db_path=tmp_dir / "queue.db",
+                gateway_dir=tmp_dir,
+                gateway_python=sys.executable,
+            )
+            try:
+                mgr.connect(["h303"])
+                deadline = time.time() + 3.0
+                while time.time() < deadline:
+                    st = mgr.status()
+                    if st["devices"]["h303"]["state"] == "connected":
+                        break
+                    time.sleep(0.05)
+                st = mgr.status()
+                self.assertTrue(st["running"])
+                self.assertEqual(st["devices"]["h303"]["state"], "connected")
+                self.assertEqual(st["devices"]["muse2"]["state"], "idle")
+
+                mgr.connect(["yx110"])
+                deadline = time.time() + 3.0
+                while time.time() < deadline:
+                    st = mgr.status()
+                    if st["devices"]["yx110"]["state"] == "connected":
+                        break
+                    time.sleep(0.05)
+                st = mgr.status()
+                self.assertEqual(st["devices"]["h303"]["state"], "connected")
+                self.assertEqual(st["devices"]["yx110"]["state"], "connected")
+
+                mgr.disconnect(["yx110"])
+                deadline = time.time() + 3.0
+                while time.time() < deadline:
+                    st = mgr.status()
+                    if st["devices"]["yx110"]["state"] == "idle":
+                        break
+                    time.sleep(0.05)
+                st = mgr.status()
+                self.assertEqual(st["devices"]["yx110"]["state"], "idle")
+                self.assertEqual(st["devices"]["h303"]["state"], "connected")
+
+                st = mgr.disconnect(None)
+                self.assertFalse(st["running"])
+                self.assertIn("Session test_01 saved", st["last_session_msg"])
+            finally:
+                mgr.stop()
 
 
 if __name__ == "__main__":

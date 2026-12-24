@@ -75,5 +75,8 @@ ENABLE_VOICE=0 QUEUE_DB_PATH=~/sensors/gateway/queue.db python3 pi_server.py
 | `GET /vitals/latest` | Nhịp tim và SpO₂ mới nhất |
 | `GET /api/analysis?lang=vi&llm=0&chronos=0` | Chạy phát hiện bất thường + `overall_score` + bullet báo cáo (`llm=1` gọi Ollama) |
 | `POST /api/analysis` | Chạy phân tích trên JSON tùy ý (`sessions`, `measurements`, `lang`, `llm`, `chronos`) |
-| `GET /api/health` | Trạng thái DB, Voice Agent, Ollama, Chronos |
+| `GET /api/health` | Trạng thái DB, Voice Agent, Ollama, Chronos, Gateway BLE |
+| `GET /api/devices` | Trạng thái kết nối trực tiếp của Muse 2, Magene H303, Yuwell YX110 |
+| `POST /api/devices/connect` | Bật/kết nối 1 hoặc nhiều cảm biến (`{"device": "h303"}` hoặc `{"devices": [...]}`) |
+| `POST /api/devices/disconnect` | Ngắt 1 cảm biến hoặc dừng & lưu phiên (`{"device": "all"}`) |
 | `GET /api/config` & `WS /ws` | Tương thích trực tiếp với Voice Agent trong Web Dashboard (`503` nếu tắt Voice) |

@@ -20,6 +20,18 @@ const I18N = {
     'sensor.idle': 'Chờ',
     'sensor.recorded': 'Đã ghi',
     'sensor.sample': 'Mẫu',
+    'sensor.connect': 'Kết nối',
+    'sensor.disconnect': 'Ngắt',
+    'sensor.scanning': 'Đang tìm...',
+    'sensor.live': 'Đang đo',
+    'sensor.error': 'Lỗi',
+    'sensor.connectAll': 'Kết nối tất cả',
+    'sensor.stopSave': 'Dừng & Lưu',
+    'sensor.recording': 'Đang ghi · {t}',
+    'sensor.awsHint': 'Bật chế độ Pi 4 để kết nối cảm biến BLE.',
+    'sensor.switchPi': 'Chuyển Pi 4',
+    'sensor.savedHint': 'Đã lưu phiên mới từ Pi 4.',
+    'sensor.busy': '...',
     'profile.label': 'Hồ sơ người đo',
     'profile.maxhr': 'HR tối đa',
     'profile.bpRef': 'HA tham chiếu',
@@ -227,6 +239,18 @@ const I18N = {
     'sensor.idle': 'Idle',
     'sensor.recorded': 'Recorded',
     'sensor.sample': 'Sample',
+    'sensor.connect': 'Connect',
+    'sensor.disconnect': 'Stop',
+    'sensor.scanning': 'Scanning...',
+    'sensor.live': 'Live',
+    'sensor.error': 'Error',
+    'sensor.connectAll': 'Connect all',
+    'sensor.stopSave': 'Stop & Save',
+    'sensor.recording': 'Recording · {t}',
+    'sensor.awsHint': 'Switch to Pi 4 mode to connect BLE sensors.',
+    'sensor.switchPi': 'Switch to Pi 4',
+    'sensor.savedHint': 'New session saved on Pi 4.',
+    'sensor.busy': '...',
     'profile.label': 'Subject Profile',
     'profile.maxhr': 'Max HR',
     'profile.bpRef': 'BP Ref',
@@ -465,6 +489,10 @@ let recentMeasurements = [];
 let alertsData = null;
 let latestData = null;
 let edgeAnalysis = null;
+let deviceStatus = null;
+let devicePollTimer = null;
+let lastLiveRefreshAt = 0;
+let deviceBusy = new Set();
 let activePanel = 'overview';
 let loadState = 'loading'; // loading | online | demo | error
 let voiceOff = false;
@@ -718,6 +746,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
+  ['muse2', 'h303', 'yx110'].forEach(dev => {
+    document.getElementById(`btn-dev-${dev}`)?.addEventListener('click', () => {
+      toggleDevice(dev);
+    });
+  });
+  document.getElementById('btn-dev-toggle-all')?.addEventListener('click', toggleAllDevices);
+
   document.getElementById('pi-url-btn')?.addEventListener('click', () => {
     const defLabel = DEFAULT_PI_URL || t('mode.sameOrigin');
     const val = window.prompt(t('mode.promptUrl', { def: defLabel }), customPiUrl || DEFAULT_PI_URL);
@@ -804,6 +839,124 @@ const api = (path, timeoutMs = 6000) => fetch(`${getApiBase()}${path}`, {
   return r.json();
 });
 
+const postApi = (path, body = {}, timeoutMs = 8000) => fetch(`${getApiBase()}${path}`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+  signal: AbortSignal.timeout(timeoutMs),
+}).then(async r => {
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || `POST ${path} ${r.status}`);
+  return data;
+});
+
+function stopDevicePolling() {
+  if (devicePollTimer) {
+    clearInterval(devicePollTimer);
+    devicePollTimer = null;
+  }
+}
+
+function startDevicePolling() {
+  stopDevicePolling();
+  if (!isPiMode() || !deviceStatus?.running) return;
+  devicePollTimer = setInterval(fetchDeviceStatus, 2000);
+}
+
+async function fetchDeviceStatus() {
+  if (!isPiMode()) {
+    stopDevicePolling();
+    return;
+  }
+  const wasRunning = Boolean(deviceStatus?.running);
+  try {
+    const next = await api('/api/devices', 4000);
+    deviceStatus = next;
+    updateConnectedSensors();
+    if (wasRunning && !next.running) {
+      stopDevicePolling();
+      await loadAllData();
+      renderProfile();
+      updateConnectedSensors();
+      rerenderCurrentView();
+      updateAlertBadge();
+    } else if (next.running && Date.now() - lastLiveRefreshAt >= 8000) {
+      lastLiveRefreshAt = Date.now();
+      await loadAllData();
+      rerenderCurrentView();
+      updateAlertBadge();
+    } else if (!next.running) {
+      stopDevicePolling();
+    }
+  } catch (_) {
+    /* keep existing UI status on transient poll hiccup */
+  }
+}
+
+async function refreshAfterSessionStop() {
+  await loadAllData();
+  renderProfile();
+  updateConnectedSensors();
+  rerenderCurrentView();
+  updateAlertBadge();
+}
+
+async function toggleDevice(devKey) {
+  if (!isPiMode() || deviceBusy.has(devKey)) return;
+  const info = deviceStatus?.devices?.[devKey];
+  const wasEnabled = Boolean(info?.enabled);
+  const wasRunning = Boolean(deviceStatus?.running);
+  deviceBusy.add(devKey);
+  updateConnectedSensors();
+  try {
+    const next = wasEnabled
+      ? await postApi('/api/devices/disconnect', { device: devKey })
+      : await postApi('/api/devices/connect', { device: devKey, session_type: 'meditation' });
+    deviceStatus = next;
+    lastLiveRefreshAt = Date.now();
+    if (next.running) startDevicePolling();
+    else stopDevicePolling();
+    if (wasRunning && !next.running) await refreshAfterSessionStop();
+  } catch (e) {
+    console.error('Device toggle failed:', e);
+    const hint = document.getElementById('sensor-hint');
+    if (hint) {
+      hint.hidden = false;
+      hint.textContent = e.message;
+    }
+  } finally {
+    deviceBusy.delete(devKey);
+    updateConnectedSensors();
+  }
+}
+
+async function toggleAllDevices() {
+  if (!isPiMode() || deviceBusy.has('all')) return;
+  const running = Boolean(deviceStatus?.running);
+  deviceBusy.add('all');
+  updateConnectedSensors();
+  try {
+    const next = running
+      ? await postApi('/api/devices/disconnect', { device: 'all' })
+      : await postApi('/api/devices/connect', { devices: ['muse2', 'h303', 'yx110'], session_type: 'meditation' });
+    deviceStatus = next;
+    lastLiveRefreshAt = Date.now();
+    if (next.running) startDevicePolling();
+    else stopDevicePolling();
+    if (running && !next.running) await refreshAfterSessionStop();
+  } catch (e) {
+    console.error('Device batch toggle failed:', e);
+    const hint = document.getElementById('sensor-hint');
+    if (hint) {
+      hint.hidden = false;
+      hint.textContent = e.message;
+    }
+  } finally {
+    deviceBusy.delete('all');
+    updateConnectedSensors();
+  }
+}
+
 function updateModeToggleUI() {
   const wrap = document.getElementById('mode-toggle');
   if (!wrap) return;
@@ -825,6 +978,9 @@ async function switchBackendMode(nextMode, force = false) {
   const target = nextMode === 'pi4' ? 'pi4' : 'aws';
   if (!force && target === backendMode) return;
   if (agentRunning) stopAgent();
+  stopDevicePolling();
+  deviceStatus = null;
+  deviceBusy.clear();
   backendMode = target;
   try { localStorage.setItem('health_dashboard_mode', backendMode); } catch (_) { /* ignore */ }
   edgeAnalysis = null;
@@ -865,7 +1021,7 @@ async function loadAllData() {
   const seq = ++loadSeq;
   const piMode = isPiMode();
   try {
-    const [profile, vitals, sessionsResp, measurementsResp, alerts, latest, analysisResp] = await Promise.all([
+    const [profile, vitals, sessionsResp, measurementsResp, alerts, latest, analysisResp, _health, devStatusResp] = await Promise.all([
       fetch('data/user_profile.json').then(r => r.json()),
       DEMO ? fetch('data/daily_vitals.json').then(r => r.json()) : api('/vitals/daily').catch(() => null),
       DEMO ? fetch('data/active_session.json').then(r => r.json()).then(s => [s]) : api('/sessions?limit=10'),
@@ -874,6 +1030,7 @@ async function loadAllData() {
       DEMO ? Promise.resolve(null) : api('/vitals/latest').catch(() => null),
       piMode ? api(`/api/analysis?lang=${encodeURIComponent(currentLang)}`).catch(() => null) : Promise.resolve(null),
       piMode ? api('/api/health', 4500) : Promise.resolve(null),
+      piMode ? api('/api/devices', 4000).catch(() => null) : Promise.resolve(null),
     ]);
     if (seq !== loadSeq) return;
 
@@ -904,6 +1061,9 @@ async function loadAllData() {
     alertsData = alerts;
     latestData = latest;
     edgeAnalysis = analysisResp;
+    deviceStatus = devStatusResp;
+    if (piMode && deviceStatus?.running) startDevicePolling();
+    else stopDevicePolling();
 
     loadState = DEMO ? 'demo' : 'online';
     updateStatusLabels();
@@ -935,6 +1095,8 @@ async function loadAllData() {
     recentMeasurements = [];
     latestData = null;
     edgeAnalysis = null;
+    deviceStatus = null;
+    stopDevicePolling();
     if (toggleChatBtn) toggleChatBtn.style.display = 'none';
     voiceOff = true;
     loadState = 'error';
@@ -983,6 +1145,12 @@ function setupSidebar() {
 }
 
 // ========== Connected Sensors (Sidebar) ==========
+function formatElapsed(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
 function updateConnectedSensors() {
   const seen = new Set();
   sessionsList.forEach(s => (s.metadata?.devices || []).forEach(d => seen.add(d)));
@@ -991,16 +1159,85 @@ function updateConnectedSensors() {
   if (recentMeasurements.length > 0) seen.add('yuwell_yx110');
   if (DEMO) ['muse2', 'magene_h303', 'yuwell_yx110'].forEach(d => seen.add(d));
 
+  const showPiControls = isPiMode() && loadState === 'online' && Boolean(deviceStatus);
+  const ctrlWrap = document.getElementById('sensor-controls');
+  const timerEl = document.getElementById('sensor-session-timer');
+  const toggleAllBtn = document.getElementById('btn-dev-toggle-all');
+  const hintEl = document.getElementById('sensor-hint');
+
   const map = [
     ['muse2', seen.has('muse2') || seen.has('muse2_ppg')],
     ['h303', seen.has('magene_h303')],
     ['yx110', seen.has('yuwell_yx110')],
   ];
-  map.forEach(([id, active]) => {
-    document.getElementById(`sensor-${id}`)?.classList.toggle('active', active);
+
+  map.forEach(([id, recorded]) => {
+    const row = document.getElementById(`sensor-${id}`);
     const st = document.getElementById(`sensor-${id}-state`);
-    if (st) st.textContent = active ? t(DEMO ? 'sensor.sample' : 'sensor.recorded') : t('sensor.idle');
+    const btn = document.getElementById(`btn-dev-${id}`);
+    if (!row) return;
+
+    row.classList.toggle('is-pi', showPiControls);
+    if (showPiControls) {
+      const info = deviceStatus.devices?.[id] || { enabled: false, state: 'idle' };
+      const state = info.state || 'idle';
+      const enabled = Boolean(info.enabled);
+      row.classList.toggle('live', state === 'connected');
+      row.classList.toggle('scanning', state === 'scanning');
+      row.classList.toggle('error', state === 'error');
+      row.classList.toggle('active', state === 'connected' || (!enabled && recorded));
+      if (st) {
+        if (state === 'connected') st.textContent = t('sensor.live');
+        else if (state === 'scanning') st.textContent = t('sensor.scanning');
+        else if (state === 'error') st.textContent = t('sensor.error');
+        else st.textContent = recorded ? t('sensor.recorded') : t('sensor.idle');
+      }
+      if (btn) {
+        btn.hidden = false;
+        btn.disabled = deviceBusy.has(id) || deviceBusy.has('all') || !deviceStatus.gateway_available;
+        btn.classList.toggle('connected', enabled);
+        btn.textContent = deviceBusy.has(id)
+          ? t('sensor.busy')
+          : t(enabled ? 'sensor.disconnect' : 'sensor.connect');
+      }
+    } else {
+      row.classList.remove('live', 'scanning', 'error');
+      row.classList.toggle('active', recorded);
+      if (st) st.textContent = recorded ? t(DEMO ? 'sensor.sample' : 'sensor.recorded') : t('sensor.idle');
+      if (btn) btn.hidden = true;
+    }
   });
+
+  if (ctrlWrap) ctrlWrap.hidden = !showPiControls;
+  if (showPiControls) {
+    const running = Boolean(deviceStatus.running);
+    if (timerEl) timerEl.textContent = running ? t('sensor.recording', { t: formatElapsed(deviceStatus.elapsed_seconds) }) : '';
+    if (toggleAllBtn) {
+      toggleAllBtn.disabled = deviceBusy.has('all') || !deviceStatus.gateway_available;
+      toggleAllBtn.classList.toggle('running', running);
+      toggleAllBtn.textContent = deviceBusy.has('all')
+        ? t('sensor.busy')
+        : t(running ? 'sensor.stopSave' : 'sensor.connectAll');
+    }
+    if (hintEl) {
+      if (!running && deviceStatus.last_session_msg) {
+        hintEl.hidden = false;
+        hintEl.textContent = deviceStatus.last_session_msg;
+      } else {
+        hintEl.hidden = true;
+        hintEl.textContent = '';
+      }
+    }
+  } else if (hintEl) {
+    if (!DEMO && !isPiMode()) {
+      hintEl.hidden = false;
+      hintEl.innerHTML = `${esc(t('sensor.awsHint'))}<button type="button" class="sensor-hint-link" id="btn-hint-switch-pi">${esc(t('sensor.switchPi'))}</button>`;
+      document.getElementById('btn-hint-switch-pi')?.addEventListener('click', () => switchBackendMode('pi4'));
+    } else {
+      hintEl.hidden = true;
+      hintEl.textContent = '';
+    }
+  }
 }
 
 // ========== Profile ==========

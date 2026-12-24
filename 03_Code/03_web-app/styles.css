@@ -390,6 +390,179 @@ code {
   color: var(--ok-text);
 }
 
+.sensor-row.scanning .sensor-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+  animation: pulse-warn 1.4s infinite;
+}
+
+.sensor-row.scanning .sensor-state {
+  color: var(--warn-text);
+}
+
+.sensor-row.live .sensor-dot {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  animation: pulse-ok 1.8s infinite;
+}
+
+.sensor-row.live .sensor-state {
+  color: var(--ok-text);
+}
+
+.sensor-row.error .sensor-dot {
+  background: #e11d48;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.18);
+}
+
+.sensor-row.error .sensor-state {
+  color: var(--crit-text);
+}
+
+.sensor-row.is-pi {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "dot info btn"
+    "dot state btn";
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 7px 8px;
+}
+
+.sensor-row.is-pi .sensor-dot {
+  grid-area: dot;
+}
+
+.sensor-row.is-pi .sensor-info {
+  grid-area: info;
+}
+
+.sensor-row.is-pi .sensor-state {
+  grid-area: state;
+  margin-left: 0;
+  font-size: 9.5px;
+}
+
+.sensor-row.is-pi .sensor-action-btn {
+  grid-area: btn;
+}
+
+.sensor-action-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.sensor-action-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+}
+
+[data-theme="dark"] .sensor-action-btn:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.sensor-action-btn.connected {
+  border-color: var(--crit-border);
+  color: var(--crit-text);
+  background: var(--crit-bg);
+}
+
+.sensor-action-btn.connected:hover:not(:disabled) {
+  border-color: var(--crit-text);
+  background: var(--crit-bg);
+  color: var(--crit-text);
+}
+
+.sensor-action-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.sensor-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sensor-session-timer {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ok-text);
+  white-space: nowrap;
+}
+
+.sensor-ctrl-btn {
+  margin-left: auto;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+[data-theme="dark"] .sensor-ctrl-btn {
+  color: var(--accent);
+}
+
+.sensor-ctrl-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.sensor-ctrl-btn.running {
+  border-color: var(--crit-border);
+  background: var(--crit-bg);
+  color: var(--crit-text);
+}
+
+.sensor-ctrl-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.sensor-hint {
+  margin-top: 6px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.sensor-hint-link {
+  background: none;
+  border: none;
+  padding: 0;
+  margin-left: 3px;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* Profile Card */
 .profile-card {
   background: var(--bg-subtle);
