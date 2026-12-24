@@ -1,6 +1,8 @@
 """Speech-to-text providers: faster-whisper (local) and Gemini (API)."""
 from __future__ import annotations
 
+import inspect
+import os
 from pathlib import Path
 
 import numpy as np
@@ -24,10 +26,11 @@ class FasterWhisperSTT(BaseSTT):
         self.model_name = model or resolve_whisper_model(self.lang)
 
         # int8 keeps RAM/CPU low — ideal for a GPU-less i5 laptop / Raspberry Pi 4.
+        compute_type = os.getenv("WHISPER_COMPUTE_TYPE", "int8").strip() or "int8"
         self.model = WhisperModel(
             self.model_name,
             device="cpu",
-            compute_type="int8",
+            compute_type=compute_type,
             cpu_threads=CONFIG.whisper_cpu_threads,
         )
 
@@ -39,31 +42,43 @@ class FasterWhisperSTT(BaseSTT):
     COMPRESSION_RATIO_MAX = 2.4  # gzip ratio — very repetitive text compresses hard
 
     def transcribe(self, audio: np.ndarray) -> str:
+        # Cap long noise bursts so CPU decoding stays bounded on edge devices.
+        if len(audio) > 16000 * 15:
+            audio = audio[-16000 * 15:]
         initial_prompt = (
-            "SpO2, nhịp tim, HRV, oxy máu, huyết áp, sóng não EEG, giấc ngủ."
+            "SpO2, nhịp tim, huyết áp, sóng não EEG."
             if self.lang == "vi"
-            else "SpO2, heart rate, HRV, blood oxygen, sleep score, EEG."
+            else "SpO2, heart rate, blood pressure, EEG."
         )
+        use_vad_filter = os.getenv("WHISPER_VAD_FILTER", "1").strip() != "0"
+        single_temp = os.getenv("WHISPER_SINGLE_TEMP", "0").strip() == "1"
+        is_tiny = "tiny" in (self.model_name or "").lower()
+        logprob_min = -1.8 if (self.lang == "vi" or is_tiny) else self.LOGPROB_MIN
+        no_speech_max = 0.75 if (self.lang == "vi" or is_tiny) else self.NO_SPEECH_MAX
+
+        kwargs: dict[str, object] = {
+            "initial_prompt": initial_prompt,
+            "language": self.lang,
+            "beam_size": CONFIG.whisper_beam_size,
+            # Caller already runs WebRTC VAD; Pi 4 disables Silero ONNX to avoid stalls.
+            "vad_filter": use_vad_filter,
+            "condition_on_previous_text": False,
+            "without_timestamps": True,
+        }
+        if single_temp:
+            # Skip Whisper's 6-step [0.0..1.0] temperature fallback loop on edge CPUs.
+            kwargs["temperature"] = 0.0
+        if "max_new_tokens" in inspect.signature(self.model.transcribe).parameters:
+            kwargs["max_new_tokens"] = 96
+
         try:
-            segments, info = self.model.transcribe(
-                audio.astype(np.float32),
-                initial_prompt=initial_prompt,
-                language=self.lang,
-                beam_size=CONFIG.whisper_beam_size,
-                # Whisper's own VAD trims leading/trailing silence & noise the
-                # caller's VAD let through (server's WebRTC VAD is coarse, and
-                # the CLI's energy-threshold VAD is coarser still).
-                vad_filter=True,
-                # Don't let a hallucinated segment poison the next one — the
-                # classic cause of runaway repetition loops on short/noisy audio.
-                condition_on_previous_text=False,
-            )
+            segments, info = self.model.transcribe(audio.astype(np.float32), **kwargs)
 
             kept = []
             for seg in segments:
                 if (
-                    seg.no_speech_prob > self.NO_SPEECH_MAX
-                    or seg.avg_logprob < self.LOGPROB_MIN
+                    seg.no_speech_prob > no_speech_max
+                    or seg.avg_logprob < logprob_min
                     or seg.compression_ratio > self.COMPRESSION_RATIO_MAX
                 ):
                     print(

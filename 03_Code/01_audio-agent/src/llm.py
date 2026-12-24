@@ -1,6 +1,8 @@
 """LLM providers: Google Gemini (API) and Ollama (local)."""
 from __future__ import annotations
 
+import os
+
 from .config import CONFIG
 
 SYSTEM_PROMPT_EN = (
@@ -78,9 +80,26 @@ class OllamaLLM(BaseLLM):
         import requests
 
         self.history.append({"role": "user", "content": user_text})
+        # Bound context window so prompt evaluation stays fast on edge CPUs.
+        if len(self.history) > 7:
+            self.history = [self.history[0], *self.history[-6:]]
+        options: dict[str, object] = {}
+        if (np_env := os.getenv("OLLAMA_NUM_PREDICT", "").strip()):
+            options["num_predict"] = int(np_env)
+            options["temperature"] = 0.2
+        if (nc_env := os.getenv("OLLAMA_NUM_CTX", "").strip()):
+            options["num_ctx"] = int(nc_env)
+        payload: dict[str, object] = {
+            "model": CONFIG.ollama_model,
+            "messages": self.history,
+            "stream": False,
+            "keep_alive": -1,
+        }
+        if options:
+            payload["options"] = options
         resp = requests.post(
             f"{CONFIG.ollama_host}/api/chat",
-            json={"model": CONFIG.ollama_model, "messages": self.history, "stream": False},
+            json=payload,
             timeout=120,
         )
         resp.raise_for_status()

@@ -217,6 +217,7 @@ const I18N = {
     'status.listening': 'Đang lắng nghe... hãy nói',
     'status.thinking': 'Đang xử lý câu hỏi...',
     'status.speaking': 'Trợ lý đang trả lời...',
+    'status.noSpeech': 'Chưa nghe rõ, hãy nói lại...',
     'status.connectFail': 'Không kết nối được với trợ lý giọng nói',
     'status.connError': 'Lỗi kết nối trợ lý giọng nói',
     'status.micError': 'Lỗi truy cập micro: ',
@@ -438,6 +439,7 @@ const I18N = {
     'status.listening': 'Listening... go ahead',
     'status.thinking': 'Processing your question...',
     'status.speaking': 'Assistant is replying...',
+    'status.noSpeech': "Didn't catch that, try again...",
     'status.connectFail': 'Cannot connect to Voice Agent',
     'status.connError': 'Voice Agent connection error',
     'status.micError': 'Microphone access error: ',
@@ -2318,6 +2320,7 @@ let agentRunning = false;
 let nextStartTime = 0;
 let activeSources = [];
 let shouldTransitionToListening = false;
+let holdStatusUntil = 0;
 let lastBubble = null;
 let lastWho = null;
 
@@ -2577,7 +2580,7 @@ function setOrbState(s) {
   const transBox = document.getElementById('live-transcript');
   if (s === 'listening') {
     orb.classList.add('listening');
-    statusText.textContent = t('status.listening');
+    if (Date.now() >= holdStatusUntil) statusText.textContent = t('status.listening');
     if (transBox && agentRunning) {
       transBox.style.display = 'flex';
       transBox.textContent = t('transcript.hint');
@@ -2642,6 +2645,9 @@ function onAgentMessage(ev) {
   } else if (m.type === 'audio_chunk') {
     playPCMChunk(m.data);
     setOrbState('speaking');
+  } else if (m.type === 'no_speech') {
+    holdStatusUntil = Date.now() + 2500;
+    statusText.textContent = t('status.noSpeech');
   } else if (m.type === 'error') {
     addAgentBubble(`${t('chat.errorPrefix')}${m.text}`, 'bot');
     setOrbState('idle');
