@@ -957,6 +957,17 @@ async function toggleAllDevices() {
   }
 }
 
+function setVoiceButtonVisible(visible) {
+  if (toggleChatBtn) {
+    toggleChatBtn.hidden = !visible;
+    toggleChatBtn.style.display = visible ? '' : 'none';
+  }
+  if (!visible) {
+    chatPanel?.classList.remove('open');
+    toggleChatBtn?.classList.remove('active');
+  }
+}
+
 function updateModeToggleUI() {
   const wrap = document.getElementById('mode-toggle');
   if (!wrap) return;
@@ -985,7 +996,7 @@ async function switchBackendMode(nextMode, force = false) {
   try { localStorage.setItem('health_dashboard_mode', backendMode); } catch (_) { /* ignore */ }
   edgeAnalysis = null;
   voiceOff = false;
-  if (toggleChatBtn) toggleChatBtn.style.display = '';
+  setVoiceButtonVisible(false);
   loadState = 'loading';
   updateModeToggleUI();
   updateStatusLabels();
@@ -1074,16 +1085,20 @@ async function loadAllData() {
         .then(r => {
           if (seq !== loadSeq) return;
           if (!r.ok) throw new Error(r.status);
-          if (toggleChatBtn) toggleChatBtn.style.display = '';
+          setVoiceButtonVisible(true);
           voiceOff = false;
           updateStatusLabels();
         })
         .catch(() => {
           if (seq !== loadSeq) return;
-          if (toggleChatBtn) toggleChatBtn.style.display = 'none';
+          setVoiceButtonVisible(false);
           voiceOff = true;
           updateStatusLabels();
         });
+    } else {
+      setVoiceButtonVisible(false);
+      voiceOff = true;
+      updateStatusLabels();
     }
   } catch (e) {
     if (seq !== loadSeq) return;
@@ -1097,7 +1112,7 @@ async function loadAllData() {
     edgeAnalysis = null;
     deviceStatus = null;
     stopDevicePolling();
-    if (toggleChatBtn) toggleChatBtn.style.display = 'none';
+    setVoiceButtonVisible(false);
     voiceOff = true;
     loadState = 'error';
     updateStatusLabels();
